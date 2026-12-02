@@ -1,0 +1,19 @@
+# Yeniden üretilen dosyalar
+.pio/
+.vscode/
+__pycache__/
+
+# GİZLİ / kişisel: GitHub'a gitmez
+# Wi-Fi şifresi
+gizli.h
+# bu bilgisayarın seri portu
+yerel.ini
+# veritabanı, EOG kayıtları, Telegram token'ı (ayarlar.json)
+sunucu/veri/
+# öğrenci numaraları var
+belgeler/Oneri2_*
+# kişisel çalışma notları
+CLAUDE.md
+.env
+# mp3 klasörünün arşiv kopyası
+sd_kart/*.rar

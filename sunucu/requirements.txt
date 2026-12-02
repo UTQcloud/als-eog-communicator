@@ -1,0 +1,8 @@
+flask>=3.0
+waitress>=3.0
+paho-mqtt>=2.1
+numpy>=1.26
+scikit-learn>=1.5
+matplotlib>=3.8
+tensorflow>=2.18
+lameenc>=1.7

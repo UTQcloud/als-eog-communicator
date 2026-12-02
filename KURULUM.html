@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALS Göz İletişim Kurulumu</title>
+<style>
+  :root { --yazi: #1d2733; --soluk: #5b6878; --cizgi: #d9dee5; --zemin: #ffffff; --vurgu: #1f5fbf;
+          --uyari: #b42318; --uyari-zemin: #fdecea; --not-zemin: #f3f6fa; }
+  body { font: 16px/1.55 system-ui, "Segoe UI", Roboto, sans-serif; color: var(--yazi); background: var(--zemin); margin: 0; }
+  main { max-width: 1000px; margin: 0 auto; padding: 24px 20px 60px; }
+  h1 { font-size: 26px; margin-bottom: 4px; }
+  h2 { font-size: 20px; margin-top: 40px; border-bottom: 1px solid var(--cizgi); padding-bottom: 6px; }
+  h3 { font-size: 16px; margin: 22px 0 8px; }
+  p, li { max-width: 820px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 10px 0; }
+  th, td { border: 1px solid var(--cizgi); padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: var(--not-zemin); }
+  .tablo { overflow-x: auto; }
+  .uyari { background: var(--uyari-zemin); border-left: 4px solid var(--uyari); padding: 10px 14px; border-radius: 4px; margin: 12px 0; }
+  .not { background: var(--not-zemin); padding: 10px 14px; border-radius: 4px; margin: 12px 0; }
+  code, kbd { font-family: Consolas, "Courier New", monospace; font-size: 13.5px; background: var(--not-zemin); padding: 1px 4px; border-radius: 3px; }
+  svg, img { max-width: 100%; height: auto; display: block; }
+  figure { margin: 16px 0; }
+  figcaption { color: var(--soluk); font-size: 13px; margin-top: 6px; }
+  .alt { color: var(--soluk); }
+  .icerik { columns: 2; font-size: 15px; }
+  .icerik li { break-inside: avoid; }
+  ol.adim > li { margin-bottom: 8px; }
+  @media (max-width: 640px) { .icerik { columns: 1; } }
+  @media print { h2 { break-after: avoid; } figure, .uyari { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+<h1>ALS Göz İletişim Sistemi: Kurulum ve Bağlantılar</h1>
+<p class="alt">Göz hareketiyle (EOG) iletişim: sola bak / sağa bak ile ekranda gezinme, çift kırpma ile seçme.
+Cihaz: ESP32 + AD8232 + OLED + DFPlayer. Sunucu: Python (MQTT, web paneli, Telegram, yapay zekâ eğitimi).</p>
+
+<ol class="icerik">
+  <li><a href="#sistem">Sistem nasıl çalışır</a></li>
+  <li><a href="#malzeme">Malzemeler</a></li>
+  <li><a href="#baglanti">Bağlantı şeması</a></li>
+  <li><a href="#elektrot">Elektrot yerleşimi</a></li>
+  <li><a href="#guc">Güç ve güvenlik</a></li>
+  <li><a href="#yazilim">Yazılım kurulumu</a></li>
+  <li><a href="#test">İlk çalıştırma ve parça parça test</a></li>
+  <li><a href="#kullanim">Kullanım</a></li>
+  <li><a href="#yz">Veri toplama ve model eğitimi</a></li>
+  <li><a href="#sinyal">Sinyal nasıl görünür</a></li>
+  <li><a href="#simulator">Donanımsız deneme</a></li>
+  <li><a href="#sorun">Sorun giderme</a></li>
+  <li><a href="#dosyalar">Dosyalar</a></li>
+</ol>
+
+<!-- ================================================================== -->
+<h2 id="sistem">1. Sistem nasıl çalışır</h2>
+<ol>
+  <li><b>Algılama:</b> Göz bir elektrik dipolüdür (kornea +, retina −). Göz dönünce ya da kapak kapanınca göz çevresindeki
+    deride birkaç yüz mikrovoltluk değişim olur. AD8232 bunu ~1100 kat yükseltir; ESP32 saniyede 1000 kez ölçer, 20 ms'lik
+    ortalamayla 50 Hz şebeke parazitini siler ve 100 Hz'lik sinyal üretir.</li>
+  <li><b>Olay tespiti:</b> Sinyal sakin seviyesinden belirgin saparsa (eşik, kişinin kalibrasyonundan gelir) 1,5 saniyelik bir pencere alınır.</li>
+  <li><b>Yapay zekâ:</b> Pencere dört sınıftan birine ayrılır: <i>sola bakış, sağa bakış, çift kırpma, dinlenme</i>.
+    Doğal tek kırpmalar "dinlenme" sayılır, yani hiçbir şey yapmaz. Model (1D-CNN ya da Random Forest) bilgisayarda
+    eğitilip <code>model.h</code> olarak ESP32'ye gömülür (TinyML), ağ olmadan da çalışır.</li>
+  <li><b>Arayüz:</b> OLED'de döner menü: sola/sağa bakış imleci kaydırır, çift kırpma seçer. Hazır cümle hoparlörden okunur.</li>
+  <li><b>IoT:</b> Seçilen mesaj Wi-Fi + MQTT ile sunucuya gider, bakıcı panelinde görünür, Telegram ile bakıcının telefonuna düşer.
+    Bakıcı "Geliyorum" derse hastanın ekranında "Bakıcınız geliyor" yazar ve hoparlörden söylenir. Her şey kayıt altındadır.</li>
+</ol>
+<div class="not">MQTT konuları: cihaz → <code>als/als1/mesaj, olay, durum, ekran, ham, oturum, baglanti</code>;
+sunucu → <code>als/als1/komut</code>. Cihaz sunucunun IP'sini bilmez: açılışta UDP 5002'ye "ALS_KIM" yayını atar, sunucu cevap verir.</div>
+
+<!-- ================================================================== -->
+<h2 id="malzeme">2. Malzemeler</h2>
+<div class="tablo"><table>
+<tr><th>Parça</th><th>Görevi</th><th>Durum</th></tr>
+<tr><td>ESP32 WROOM geliştirme kartı</td><td>Sinyal işleme, yapay zekâ, Wi-Fi</td><td>Elde var (otopark projesindeki kart)</td></tr>
+<tr><td>AD8232 modülü + 3 uçlu elektrot kablosu</td><td>EOG yükselteci</td><td>Sepette</td></tr>
+<tr><td>Yapışkan jelli elektrot (Ag/AgCl, çıtçıtlı)</td><td>Deriye temas</td><td><b>Ek al:</b> her takışta 3 tane harcanır, 30-50'lik paket</td></tr>
+<tr><td>0.96" I2C OLED (SSD1306)</td><td>Hasta ekranı</td><td>Sepette</td></tr>
+<tr><td>DFPlayer Mini + 8 Ω hoparlör</td><td>Hazır cümleleri seslendirme</td><td>Sepette</td></tr>
+<tr><td>microSD kart (32 GB'a kadar, FAT32)</td><td>Ses dosyaları</td><td><b>Ek al</b> (eski bir kart da olur)</td></tr>
+<tr><td>2 tact buton, 2 sürgülü anahtar</td><td>Bakıcı butonları, sessiz anahtarı, güç anahtarı</td><td>Sepette</td></tr>
+<tr><td>MT3608 yükseltici</td><td>Pil (3.7 V) → 5 V</td><td>Sepette (sadece pil seçeneğinde)</td></tr>
+<tr><td>18650 pil + yuvası + TP4056 şarj modülü</td><td>Cihazın pille çalışması</td><td><b>Ek al</b> ya da başlangıçta USB powerbank kullan</td></tr>
+<tr><td>1 kΩ direnç, 470 µF kondansatör (isteğe bağlı)</td><td>DFPlayer hattı ve beslemesi için gürültü azaltma</td><td>Varsa</td></tr>
+<tr><td>Breadboard, pertinaks, jumper kablolar</td><td>Montaj</td><td>Sepette</td></tr>
+</table></div>
+<p class="alt">MPU6050 (baş hareketi), DHT11 (oda sıcaklığı) ve buzzer kartı şimdilik kullanılmıyor. Kodları hazır, sonradan
+eklenebilir: bkz. <a href="#sonra">Şimdilik takılmayanlar</a>.</p>
+
+<!-- ================================================================== -->
+<h2 id="baglanti">3. Bağlantı şeması</h2>
+<p>Pin <b>numarası</b> önemlidir, kartın üstündeki yeri değil. Senin kartın 30 pinli olabilir; sıra benzerdir ama yerine
+kartın üstündeki yazılara bak (ör. <code>D34</code> = GPIO34, <code>VP</code> = GPIO36). Bütün GND'ler ortak bağlanır.</p>
+
+<figure>
+<svg viewBox="0 0 1000 690" role="img" aria-label="ESP32 bağlantı şeması">
+  <style>
+    .kutu { fill: #fff; stroke: #34465d; stroke-width: 1.5; }
+    .kart { fill: #eef3fa; stroke: #1e3a5f; stroke-width: 2; }
+    .t { font: 12px system-ui, sans-serif; fill: #1d2733; }
+    .tk { font: 11px system-ui, sans-serif; fill: #5b6878; }
+    .tb { font: bold 13px system-ui, sans-serif; fill: #1d2733; }
+    .pin { font: 11.5px Consolas, monospace; fill: #5b6878; }
+    .pinv { font: bold 11.5px Consolas, monospace; fill: #1d2733; }
+    .tel { stroke-width: 2.6; fill: none; }
+    .guc { font: bold 10.5px system-ui, sans-serif; }
+  </style>
+
+  <!-- ESP32 kartı -->
+  <rect class="kart" x="410" y="56" width="180" height="516" rx="10"/>
+  <rect x="475" y="566" width="50" height="16" rx="3" fill="#9aa8b8"/>
+  <text class="tk" x="500" y="598" text-anchor="middle">USB</text>
+  <text x="500" y="254" text-anchor="middle" style="font: bold 24px system-ui; fill:#1e3a5f">ESP32</text>
+  <text class="tk" x="500" y="272" text-anchor="middle">WROOM DevKit</text>
+  <text class="tk" x="500" y="287" text-anchor="middle">38 pin örnek dizilim</text>
+
+  <!-- sol pin sütunu: y = 80 + 26*i -->
+  <g>
+    <text class="pinv" x="420" y="84">3V3</text>
+    <text class="pin" x="420" y="110">EN</text>
+    <text class="pinv" x="420" y="136">VP·36</text>
+    <text class="pin" x="420" y="162">VN·39</text>
+    <text class="pinv" x="420" y="188">34</text>
+    <text class="pinv" x="420" y="214">35</text>
+    <text class="pin" x="420" y="240">32</text>
+    <text class="pin" x="420" y="266">33</text>
+    <text class="pin" x="420" y="292">25</text>
+    <text class="pinv" x="420" y="318">26</text>
+    <text class="pin" x="420" y="344">27</text>
+    <text class="pinv" x="420" y="370">14</text>
+    <text class="pin" x="420" y="396">12</text>
+    <text class="pinv" x="420" y="422">GND</text>
+    <text class="pinv" x="420" y="448">13</text>
+    <text class="pin" x="420" y="474">SD2</text>
+    <text class="pin" x="420" y="500">SD3</text>
+    <text class="pin" x="420" y="526">CMD</text>
+    <text class="pinv" x="420" y="552">5V</text>
+  </g>
+  <!-- sağ pin sütunu -->
+  <g text-anchor="end">
+    <text class="pinv" x="580" y="84">GND</text>
+    <text class="pin" x="580" y="110">23</text>
+    <text class="pinv" x="580" y="136">22</text>
+    <text class="pin" x="580" y="162">TX0</text>
+    <text class="pin" x="580" y="188">RX0</text>
+    <text class="pinv" x="580" y="214">21</text>
+    <text class="pin" x="580" y="240">GND</text>
+    <text class="pin" x="580" y="266">19</text>
+    <text class="pin" x="580" y="292">18</text>
+    <text class="pin" x="580" y="318">5</text>
+    <text class="pinv" x="580" y="344">17·TX2</text>
+    <text class="pinv" x="580" y="370">16·RX2</text>
+    <text class="pinv" x="580" y="396">4</text>
+    <text class="pin" x="580" y="422">0</text>
+    <text class="pin" x="580" y="448">2</text>
+    <text class="pin" x="580" y="474">15</text>
+    <text class="pin" x="580" y="500">SD1</text>
+    <text class="pin" x="580" y="526">SD0</text>
+    <text class="pin" x="580" y="552">CLK</text>
+  </g>
+
+  <!-- güç etiketleri -->
+  <rect x="352" y="70" width="52" height="18" rx="9" fill="#dc2626"/><text class="guc" x="378" y="83" text-anchor="middle" fill="#fff">+3.3V</text>
+  <rect x="352" y="412" width="52" height="18" rx="9" fill="#111827"/><text class="guc" x="378" y="425" text-anchor="middle" fill="#fff">GND</text>
+  <rect x="352" y="538" width="52" height="18" rx="9" fill="#b45309"/><text class="guc" x="378" y="551" text-anchor="middle" fill="#fff">+5V</text>
+  <rect x="596" y="70" width="52" height="18" rx="9" fill="#111827"/><text class="guc" x="622" y="83" text-anchor="middle" fill="#fff">GND</text>
+
+  <!-- ===== Sol modüller ===== -->
+  <!-- AD8232 -->
+  <rect class="kutu" x="170" y="112" width="160" height="110" rx="6"/>
+  <text class="tb" x="180" y="152">AD8232</text>
+  <text class="tk" x="180" y="170">3.3V → +3.3V</text>
+  <text class="tk" x="180" y="185">GND → GND</text>
+  <text class="tk" x="180" y="200">SDN → boş</text>
+  <text class="pinv" x="322" y="136" text-anchor="end">OUTPUT</text>
+  <text class="pinv" x="322" y="188" text-anchor="end">LO+</text>
+  <text class="pinv" x="322" y="214" text-anchor="end">LO−</text>
+  <path class="tel" d="M330 132 H410" stroke="#7c3aed"/>
+  <path class="tel" d="M330 184 H410" stroke="#a78bfa"/>
+  <path class="tel" d="M330 210 H410" stroke="#a78bfa"/>
+  <!-- elektrot kablosu -->
+  <path d="M170 160 H140" stroke="#34465d" stroke-width="3"/>
+  <rect x="122" y="152" width="18" height="16" rx="3" fill="#34465d"/>
+  <path d="M122 160 C100 160 96 130 70 128 M122 160 H70 M122 160 C100 160 96 190 70 192" stroke="#7a8796" stroke-width="2" fill="none"/>
+  <text class="tk" x="22" y="124">LA → 1</text>
+  <text class="tk" x="22" y="164">RA → 2</text>
+  <text class="tk" x="22" y="204">RL → 3</text>
+  <text class="tk" x="20" y="228">elektrotlar (bkz. 4)</text>
+
+  <!-- tek pinli parçalar -->
+  <rect class="kutu" x="170" y="305" width="160" height="19" rx="4"/>
+  <text class="t" x="178" y="319">Anahtar: SESSİZ (→GND)</text>
+  <path class="tel" d="M330 314 H410" stroke="#6b7280"/>
+  <rect class="kutu" x="170" y="357" width="160" height="19" rx="4"/>
+  <text class="t" x="178" y="371">Buton 2: duraklat</text>
+  <path class="tel" d="M330 366 H410" stroke="#2563eb"/>
+  <rect class="kutu" x="170" y="435" width="160" height="19" rx="4"/>
+  <text class="t" x="178" y="449">Buton 1: kalibrasyon</text>
+  <path class="tel" d="M330 444 H410" stroke="#1d4ed8"/>
+  <text class="tk" x="20" y="360">Buton ve anahtarın</text>
+  <text class="tk" x="20" y="376">diğer ucu GND'ye</text>
+
+  <!-- ===== Sağ modüller ===== -->
+  <!-- OLED -->
+  <rect class="kutu" x="670" y="112" width="170" height="110" rx="6"/>
+  <text class="tb" x="730" y="152">OLED 0.96″</text>
+  <text class="tk" x="730" y="170">SSD1306, I2C</text>
+  <text class="tk" x="730" y="185">VCC → +3.3V</text>
+  <text class="tk" x="730" y="200">GND → GND</text>
+  <text class="pinv" x="678" y="136">SCL</text>
+  <text class="pinv" x="678" y="214">SDA</text>
+  <path class="tel" d="M590 132 H670" stroke="#0891b2"/>
+  <path class="tel" d="M590 210 H670" stroke="#0e7490"/>
+
+  <!-- DFPlayer -->
+  <rect class="kutu" x="670" y="318" width="170" height="96" rx="6"/>
+  <text class="tb" x="730" y="338">DFPlayer</text>
+  <text class="tk" x="730" y="354">VCC → +5V</text>
+  <text class="tk" x="730" y="369">GND → GND</text>
+  <text class="tk" x="730" y="384">microSD:</text>
+  <text class="tk" x="730" y="399">/mp3/0001.mp3…</text>
+  <text class="pinv" x="678" y="344">RX</text>
+  <text class="pinv" x="678" y="370">TX</text>
+  <text class="pinv" x="678" y="396">BUSY</text>
+  <path class="tel" d="M590 340 H612 M648 340 H670" stroke="#dc2626"/>
+  <rect x="612" y="333" width="36" height="14" rx="2" fill="#fff" stroke="#dc2626" stroke-width="2"/>
+  <text class="tk" x="630" y="327" text-anchor="middle">1 kΩ</text>
+  <path class="tel" d="M590 366 H670" stroke="#ea580c"/>
+  <path class="tel" d="M590 392 H670" stroke="#9a3412"/>
+  <!-- hoparlör -->
+  <path d="M840 350 H880 M840 382 H880" stroke="#34465d" stroke-width="2"/>
+  <text class="tk" x="846" y="345">SPK1</text>
+  <text class="tk" x="846" y="397">SPK2</text>
+  <rect x="880" y="352" width="16" height="28" fill="#cbd5e1" stroke="#34465d"/>
+  <path d="M896 352 L922 334 V398 L896 380 Z" fill="#e2e8f0" stroke="#34465d"/>
+  <text class="tk" x="905" y="420" text-anchor="middle">8 Ω</text>
+  <text class="tk" x="680" y="438">Hoparlör SPK1-SPK2'ye; GND'ye değil!</text>
+
+  <!-- ===== Güç ===== -->
+  <rect x="20" y="612" width="960" height="70" rx="8" fill="#f3f6fa" stroke="#d9dee5"/>
+  <text class="tb" x="36" y="636">Besleme</text>
+  <text class="t" x="36" y="656"><tspan font-weight="bold" fill="#dc2626">+3.3V</tspan> (ESP32'nin 3V3 pini): AD8232, OLED.   <tspan font-weight="bold" fill="#b45309">+5V</tspan> (5V/VIN pini): DFPlayer.   <tspan font-weight="bold">GND</tspan>: hepsi ortak.</text>
+  <text class="t" x="36" y="674">Kaynak: USB powerbank → ESP32 USB girişi  ya da  18650 → TP4056 → GÜÇ anahtarı → MT3608 (önce 5.0 V'a ayarla!) → 5V/VIN.</text>
+</svg>
+<figcaption>Bağlantı şeması. Kablolar düz çizgiyle, besleme uçları (3.3V / 5V / GND) yazıyla gösterildi.</figcaption>
+</figure>
+
+<h3>Bağlantı tablosu</h3>
+<div class="tablo"><table>
+<tr><th>Modül</th><th>Modül pini</th><th>ESP32</th><th>Not</th></tr>
+<tr><td rowspan="6">AD8232</td><td>3.3V</td><td>3V3</td><td><b>5V'a bağlama</b></td></tr>
+<tr><td>GND</td><td>GND</td><td></td></tr>
+<tr><td>OUTPUT</td><td>GPIO36 (VP)</td><td>ADC1 olmalı: ADC2 pinleri Wi-Fi açıkken okunamaz</td></tr>
+<tr><td>LO+</td><td>GPIO34</td><td>Elektrot kopunca HIGH olur. Bağlamazsan <code>LO_KULLAN 0</code> yap</td></tr>
+<tr><td>LO−</td><td>GPIO35</td><td></td></tr>
+<tr><td>SDN</td><td>—</td><td>Boş bırak</td></tr>
+<tr><td rowspan="4">OLED 0.96"</td><td>VCC</td><td>3V3</td><td>Pin sırası modülden modüle değişir, yazıya bak</td></tr>
+<tr><td>GND</td><td>GND</td><td></td></tr>
+<tr><td>SCL</td><td>GPIO22</td><td rowspan="2">Adres 0x3C/0x3D otomatik bulunur. Görüntü kaymışsa <code>OLED_SH1106 1</code></td></tr>
+<tr><td>SDA</td><td>GPIO21</td></tr>
+<tr><td rowspan="6">DFPlayer Mini</td><td>VCC (1)</td><td>5V / VIN</td><td>Hoparlör akımı için 5V</td></tr>
+<tr><td>RX (2)</td><td>GPIO17 (TX2)</td><td>Araya 1 kΩ direnç (yoksa doğrudan)</td></tr>
+<tr><td>TX (3)</td><td>GPIO16 (RX2)</td><td>TX↔RX çapraz bağlanır</td></tr>
+<tr><td>GND (7)</td><td>GND</td><td>VCC-GND arasına 470 µF önerilir (ses çalarken sinyale parazit binmesin)</td></tr>
+<tr><td>SPK_1 (6), SPK_2 (8)</td><td>—</td><td>Hoparlörün iki ucu. GND'ye bağlama</td></tr>
+<tr><td>BUSY (16)</td><td>GPIO4</td><td>Çalarken LOW. Bağlamazsan <code>DF_BUSY_PIN -1</code></td></tr>
+<tr><td>Buton 1 (kalibrasyon)</td><td>bir bacak / çapraz bacak</td><td>GPIO13 / GND</td><td>Dahili pull-up kullanılır, direnç gerekmez</td></tr>
+<tr><td>Buton 2 (duraklat)</td><td>bir bacak / çapraz bacak</td><td>GPIO14 / GND</td><td></td></tr>
+<tr><td>Sürgülü anahtar (sessiz)</td><td>orta / kenar</td><td>GPIO26 / GND</td><td>GND'ye bağlıyken hoparlör susar</td></tr>
+<tr><td>Sürgülü anahtar (güç)</td><td>—</td><td>—</td><td>Pil seçeneğinde pil + hattına seri</td></tr>
+<tr><td>Pil ölçümü (isteğe bağlı)</td><td>pil + → 100k → • → 100k → GND</td><td>• → GPIO39 (VN)</td><td><code>PIL_PIN 39</code> yap</td></tr>
+</table></div>
+
+<h3 id="sonra">Şimdilik takılmayanlar</h3>
+<p>Cihaz bu üç parça olmadan tam çalışır. Kodları hazır ve <code>include\ayarlar.h</code>'ta kapalı: parçayı takıp ilgili ayarı
+<b>1</b> yapman ve yazılımı yeniden yüklemen yeterli. Şemadaki gri pinler bunlar için ayrıldı.</p>
+<div class="tablo"><table>
+<tr><th>Parça</th><th>Ne kazandırır</th><th>Bağlantı</th><th>Ayar</th></tr>
+<tr><td>MPU6050 (GY-521)</td><td>Baş dönerken gelen sinyalleri yok sayar, yanlış seçim azalır</td><td>VCC → 3V3, GND → GND,
+SDA → GPIO32, SCL → GPIO33 (ayrı I2C hattı). Kafa bandına bantlanır, 4 kablo birbirine sarılır (≤ 60 cm)</td><td><code>MPU_VAR 1</code></td></tr>
+<tr><td>Buzzer kartı</td><td>Her harekete kısa "tık", acil alarmında siren sesi</td><td>VCC → 3V3, GND → GND, I/O → GPIO25</td>
+<td><code>BUZZER_VAR 1</code> (pasif kart: <code>BUZZER_PASIF 1</code>)</td></tr>
+<tr><td>DHT11</td><td>Oda sıcaklığı/nem panelde; aralık dışına çıkınca bakıcı uyarılır</td><td>+ → 3V3, − → GND, OUT → GPIO27</td>
+<td><code>DHT_VAR 1</code></td></tr>
+</table></div>
+<div class="not">Bunlar yokken: hareketin tanındığı ekrandan anlaşılır (ok yanar, seçilen öğe ters renkte yanıp söner). Acil alarmı
+hoparlörden anons edilir. Hareket yaparken baş sabit tutulmalı: baş dönünce gözler ters yöne döner, bu da bakış gibi görünür.</div>
+
+<!-- ================================================================== -->
+<h2 id="elektrot">4. Elektrot yerleşimi</h2>
+<figure>
+<svg viewBox="0 0 560 380" role="img" aria-label="Elektrot yerleşimi">
+  <style>
+    .yuz { fill: #fbf3ea; stroke: #8a7560; stroke-width: 2; }
+    .cizim { fill: none; stroke: #6b5a48; stroke-width: 2.4; stroke-linecap: round; }
+    .el { fill: #f59e0b; stroke: #92400e; stroke-width: 2; }
+    .et { font: bold 13px system-ui, sans-serif; fill: #1d2733; }
+    .ek { font: 12px system-ui, sans-serif; fill: #5b6878; }
+  </style>
+  <text class="ek" x="150" y="22" text-anchor="middle">hastanın SAĞI</text>
+  <text class="ek" x="410" y="22" text-anchor="middle">hastanın SOLU</text>
+  <ellipse class="yuz" cx="280" cy="210" rx="120" ry="152"/>
+  <!-- kaşlar, gözler -->
+  <path class="cizim" d="M190 160 Q222 143 258 157"/>
+  <path class="cizim" d="M302 157 Q338 143 370 160"/>
+  <ellipse cx="226" cy="186" rx="25" ry="10" fill="#fff" stroke="#6b5a48" stroke-width="2"/>
+  <ellipse cx="334" cy="186" rx="25" ry="10" fill="#fff" stroke="#6b5a48" stroke-width="2"/>
+  <circle cx="226" cy="186" r="5" fill="#3b2f25"/>
+  <circle cx="334" cy="186" r="5" fill="#3b2f25"/>
+  <path class="cizim" d="M280 196 L268 252 Q280 260 292 252"/>
+  <path class="cizim" d="M246 300 Q280 316 314 300"/>
+  <!-- çapraz ölçüm hattı -->
+  <path d="M186 186 L334 126" stroke="#f59e0b" stroke-width="2" stroke-dasharray="6 5"/>
+  <!-- elektrotlar -->
+  <circle class="el" cx="186" cy="186" r="10"/>
+  <circle class="el" cx="334" cy="126" r="10"/>
+  <circle class="el" cx="280" cy="112" r="10"/>
+  <text x="186" y="191" text-anchor="middle" style="font: bold 11px system-ui; fill:#fff">1</text>
+  <text x="334" y="131" text-anchor="middle" style="font: bold 11px system-ui; fill:#fff">2</text>
+  <text x="280" y="117" text-anchor="middle" style="font: bold 11px system-ui; fill:#fff">3</text>
+  <!-- etiketler -->
+  <path d="M176 186 H120" stroke="#92400e"/>
+  <text class="et" x="12" y="182">1 · LA (IN+)</text>
+  <text class="ek" x="12" y="199">sağ gözün dış köşesi,</text>
+  <text class="ek" x="12" y="214">~1 cm şakağa doğru</text>
+  <path d="M344 126 L420 150" stroke="#92400e"/>
+  <text class="et" x="424" y="152">2 · RA (IN−)</text>
+  <text class="ek" x="424" y="169">sol kaşın 1-2 cm üstü</text>
+  <path d="M280 102 L280 50" stroke="#92400e"/>
+  <text class="et" x="290" y="46">3 · RL (referans)</text>
+  <text class="ek" x="290" y="62">alnın ortası</text>
+</svg>
+<figcaption>Önden bakış: hastanın sağ gözü resimde soldadır. 1 ve 2 numaralı elektrotlar yüzü çapraz keser; bu sayede tek kanal
+hem yatay bakışı hem göz kırpmayı görür.</figcaption>
+</figure>
+<ol class="adim">
+  <li>Deriyi alkollü pamukla sil, kurumasını bekle (yağ ve makyaj sinyali bozar).</li>
+  <li>Elektrotları resimdeki yerlere yapıştır, kablonun ucunu çıtçıtla tak. Kablo uçlarında <b>RA / LA / RL</b> (ya da R / L / F) yazar;
+    renkler satıcıya göre değişir (çoğu kitte kırmızı = RA, sarı = LA, yeşil = RL). Ürün sayfasındaki eşleşmeye bak.</li>
+  <li>Kabloları bir bantla alına/kulak arkasına sabitle: sallanan kablo sinyalde dalga yapar.</li>
+  <li>RA ile LA'yı karıştırırsan sorun olmaz: kalibrasyon sinyalin yönünü kendisi bulur. Ama yerleşimi her seferinde
+    <b>aynı</b> yap (aynalarsan, yani sol göz köşesi + sağ kaş, kırpma yönü ters döner ve eğitilmiş model şaşırır).</li>
+  <li>Elektrotları her takışta kalibrasyon yap (Buton 1). Takılı elektrotla 1-2 saatten uzun çalışma; jel kurur.</li>
+</ol>
+
+<!-- ================================================================== -->
+<h2 id="guc">5. Güç ve güvenlik</h2>
+<div class="uyari"><b>Elektrotlar birinin yüzündeyken cihaz, prize takılı bir bilgisayara USB ile bağlı OLMAMALI.</b>
+Şebekeye bağlı cihazdaki bir arıza akımı doğrudan yüze ulaşabilir. Kodu yükledikten sonra USB'yi çıkar ve cihazı pille / powerbank'le çalıştır.
+Seri monitör gerekiyorsa dizüstü bilgisayarın şarj kablosunu çıkar (bilgisayar pilden çalışsın). Bu yüzden veri de Wi-Fi ile gönderiliyor.</div>
+<ol class="adim">
+  <li><b>Başlangıç için (önerilen):</b> USB powerbank → ESP32'nin USB girişi. Ek parça gerekmez, en güvenlisi.</li>
+  <li><b>Kalıcı kutu için:</b> 18650 → TP4056 (şarj) → GÜÇ anahtarı → MT3608 → ESP32 5V/VIN ve DFPlayer VCC.
+    <span style="color:var(--uyari)"><b>MT3608'i bağlamadan önce</b> çıkışını multimetreyle ölçüp trimpotla <b>5.0 V</b>'a ayarla.</span>
+    Kutudan çıktığı haliyle 20 V'un üstünde olabilir ve ESP32'yi yakar.</li>
+  <li>Cihazdaki <code>PIL_PIN</code> ile pil gerilimi panelde izlenebilir (bölücü dirençler, bkz. tablo).</li>
+  <li>DFPlayer ses çalarken akım çeker; AD8232'nin beslemesine parazit biner. Cihaz ses çalarken (ve hemen sonrasında)
+    göz hareketlerini zaten yok sayar. DFPlayer'a 470 µF, AD8232'ye 10 µF + 100 nF kondansatör eklemek sinyali temizler.</li>
+  <li>Bu bir ders projesidir, tıbbi cihaz değildir: gerçek bir hastada yalnız başına güvenilecek tek iletişim aracı olarak kullanılmamalı.</li>
+</ol>
+
+<!-- ================================================================== -->
+<h2 id="yazilim">6. Yazılım kurulumu</h2>
+<h3>6.1 Sunucu (bilgisayar, bir kez)</h3>
+<ol class="adim">
+  <li><code>als\sunucu\kurulum.bat</code>'a çift tıkla. Python 3.11 ile sanal ortamı <code>%USERPROFILE%\als_venv</code>'e kurar
+    (TensorFlow dahil ~1,5 GB; OneDrive klasörüne kurulmuyor ki buluta yüklenmesin). Bu bilgisayarda kurulu durumda.</li>
+  <li><code>als\sunucu\baslat.bat</code> → tarayıcıda <code>http://localhost:5050</code>. Aynı ağdaki telefondan da açılır
+    (pencerede yazan <code>http://192.168.x.x:5050</code> adresi).</li>
+  <li>Windows "Güvenlik Duvarı Python'u engelledi" derse <b>Özel ağlar</b>'a izin ver. Cihaz sunucuyu bulamıyorsa ilk bakılacak yer burası.</li>
+  <li>Telegram (isteğe bağlı): @BotFather'a <code>/newbot</code> yazıp bot oluştur, verilen token'ı panel → Ayarlar'a yapıştır,
+    Kaydet'e bas; altta "Bot bulundu: @..." yazmalı. Bakıcının telefonundan o bota girip <b>Başlat</b>'a bas, panelde çıkan
+    "Ekle"ye, sonra "Test mesajı gönder"e bas. Token şifre gibidir, kimseyle paylaşma; <code>sunucueriyarlar.json</code>'da
+    durur, klasörü birine verirken bu dosyayı çıkar. Bildirim için sunucunun açık ve internete bağlı olması gerekir.</li>
+</ol>
+<h3>6.2 Ses kartı</h3>
+<p><code>als\sd_kart\mp3</code> klasörünü FAT32 biçimli microSD kartın <b>köküne</b> kopyala (kartta <code>/mp3/0001.mp3 … 0027.mp3</code>).
+Sesler Windows'un Türkçe "Tolga" sesiyle üretildi; cümleleri değiştirirsen <code>sesler.h</code>'ı düzenle ve
+<code>als\sunucu\araclar\sesleri_olustur.py</code>'yi çalıştır.</p>
+<h3>6.3 Cihaz yazılımı</h3>
+<ol class="adim">
+  <li>VS Code → PlatformIO → <b>Open Project</b> → <code>als\cihaz</code> klasörü (otopark projesinden ayrı açılır).</li>
+  <li><code>include\ayarlar.h</code>: Wi-Fi adı/şifresi <code>include\gizli.h</code>'ta (yoksa <code>gizli.ornek.h</code>'ı kopyala); donanımına göre seçenekler
+    (<code>OLED_SH1106</code>, <code>DF_BUSY_PIN</code>, <code>LO_KULLAN</code>, <code>PIL_PIN</code>). Takılmayan parçalar
+    <code>MPU_VAR</code>, <code>BUZZER_VAR</code>, <code>DHT_VAR</code> = 0 (bkz. <a href="#sonra">Şimdilik takılmayanlar</a>).</li>
+  <li>USB ile bağla (elektrotlar takılı değilken!) → Upload. Seri monitör 115200.</li>
+</ol>
+
+<!-- ================================================================== -->
+<h2 id="test">7. İlk çalıştırma ve parça parça test</h2>
+<p>Her şeyi bir anda bağlama. Sırayla ekle, her adımda çalıştığını gör. Seri monitörde <kbd>h</kbd> komut listesini verir.</p>
+<div class="tablo"><table>
+<tr><th>#</th><th>Ne bağlı</th><th>Nasıl denenir</th><th>Beklenen</th></tr>
+<tr><td>1</td><td>Sadece ESP32</td><td>Seri monitörde <kbd>a</kbd> <kbd>d</kbd> <kbd>s</kbd> (sola/sağa/çift kırp taklidi), <kbd>i</kbd> (durum)</td><td>"MESAJ ..." satırları; Wi-Fi bağlanır, "Sunucu bulundu", "MQTT baglandi"</td></tr>
+<tr><td>2</td><td>+ OLED</td><td>Açılış</td><td>"ALS İLETİŞİM", sonra ANA MENÜ. <kbd>a</kbd>/<kbd>d</kbd> ile imleç gezer, <kbd>s</kbd> ile seçilen öğe yanıp söner</td></tr>
+<tr><td>3</td><td>+ DFPlayer, SD kart, hoparlör</td><td>Panel → Ayarlar → Hoparlör → Çal</td><td>Seçilen cümle okunur. Seri monitörde "DFPlayer hazir"</td></tr>
+<tr><td>4</td><td>+ Butonlar, anahtar</td><td>Buton 2 kısa bas; anahtarı kaydır</td><td>Ekran DURAKLATILDI; başlıkta "M" (sessiz)</td></tr>
+<tr><td>5</td><td>+ AD8232 + elektrotlar (USB çıkarılmış!)</td><td>Panel → Canlı → sinyal grafiği; seri monitör yoksa <kbd>g</kbd> yerine grafiğe bak</td><td>Elektrot: "Temas var". Sağa/sola bakınca ve kırpınca belirgin tepeler (bkz. bölüm 10)</td></tr>
+<tr><td>6</td><td>Hepsi</td><td>Buton 1 → kalibrasyon (~1 dk)</td><td>"KALİBRASYON Tamamlandı, Bakış ... Kırp ..." ve sesli bildirim</td></tr>
+</table></div>
+
+<!-- ================================================================== -->
+<h2 id="kullanim">8. Kullanım</h2>
+<h3>Hareketler</h3>
+<div class="tablo"><table>
+<tr><th>Hareket</th><th>Nasıl yapılır</th><th>Etkisi</th></tr>
+<tr><td>Sola bak</td><td>Gözü sola çevir, yarım saniye içinde ortaya geri dön</td><td>İmleç bir önceki öğeye</td></tr>
+<tr><td>Sağa bak</td><td>Gözü sağa çevir, ortaya geri dön</td><td>İmleç bir sonraki öğeye</td></tr>
+<tr><td>Çift kırp</td><td>Arka arkaya iki kez kırp (0,2-0,5 sn arayla)</td><td>Seç</td></tr>
+<tr><td>Tek / doğal kırpma</td><td>—</td><td>Hiçbir şey (yapay zekâ bunu ayırır)</td></tr>
+</table></div>
+<p>Tanınan her harekette ekranda ok yanar; seçimde öğe ters renkte yanıp söner. Ters yöne bakmadan önce ~2 saniye bekle: göz ortaya
+dönerken oluşan sinyal ters yöne bakış gibi görünür ve 0,8 sn boyunca yok sayılır. Hoparlör çalarken gelen hareketler de yok sayılır.
+Hareket yaparken başını sabit tut: baş dönünce gözler ters yöne döner ve cihaz bunu bakış sanabilir.</p>
+<h3>Menüler</h3>
+<ul>
+  <li><b>ANA MENÜ</b> (döner): EVET · HAYIR · CÜMLELER · YAZI YAZ · ACİL ÇAĞRI · DURAKLAT</li>
+  <li><b>CÜMLELER:</b> Su istiyorum, Ağrım var, Beni çevirin, Tuvalet, Üşüyorum, Sıcakladım, Nefes darlığı, Yanıma gel,
+    Uyumak istiyorum, Teşekkürler, GERİ. Seçilen cümle hoparlörden okunur ve bakıcıya gider; ekranın altında
+    "Bakıcıya iletildi" görünür.</li>
+  <li><b>YAZI YAZ:</b> önce harf grubu (A B C Ç D, E F G Ğ H, ...), sonra harf seçilir. Yazılan kelime için <b>öneri</b> çıkar
+    (sık kullanılan kelimeler + hastanın daha önce yazdıkları); öneri seçilince kelime tamamlanır. BOŞLUK, SİL, GÖNDER, ÇIK.
+    Yazma hızı (harf/dk) panelde ölçülür.</li>
+  <li><b>ACİL ÇAĞRI:</b> onay ister (çift kırp: evet). Hoparlör 2 dakika boyunca 10 saniyede bir "Acil durum! Lütfen hemen gelin!"
+    der (sessiz anahtarı açık olsa da). Telegram'a acil bildirim gider, yanıtlanmazsa dakikada bir tekrarlanır.
+    Hasta iki anonsun arasında çift kırparak iptal edebilir; bakıcı Buton 2 ya da paneldeki "Geliyorum" ile susturur.</li>
+  <li><b>DURAKLAT:</b> televizyon izlerken vb. Hareketler yok sayılır; devam için 5 sn içinde iki kez çift kırp (ya da Buton 2).</li>
+</ul>
+<h3>Butonlar (bakıcı için)</h3>
+<p><b>Buton 1:</b> kısa = kalibrasyon başlat/iptal, uzun (2 sn) = veri toplama oturumu. <b>Buton 2:</b> kısa = duraklat/devam
+(alarm sırasında: sustur), uzun = ana menü. <b>Sessiz anahtarı:</b> hoparlörü susturur (acil anonsu hariç).</p>
+
+<!-- ================================================================== -->
+<h2 id="yz">9. Veri toplama ve model eğitimi (yapay zekâ kısmı)</h2>
+<ol class="adim">
+  <li>Panel → <b>Veri &amp; Model</b> → denek adını yaz (ör. <code>utkuhan</code>), Kaydet.</li>
+  <li><b>Veri toplama başlat</b> (10 tekrar ≈ 3,5 dk). Kalibrasyonla aynı akış: ekranda önce "ORTAYA BAK" ve "HAZIR OL" yazar
+    (denek ortadaki noktaya bakar), sonra yönerge ("SOLA BAK", "SAĞA BAK", "2 KEZ KIRP", "1 KEZ KIRP", "DİNLEN") rastgele sırayla
+    ters renkte belirir, hoparlör de aynı anda söyler ("Sağa bak.") ve denek <b>o an</b> yapar; 3 saniye süre vardır. Yön önceden
+    gösterilmez: erken bakılırsa cihaz yalnızca gözün geri dönüşünü görür. Denek paneli değil cihazın ekranını izler (panel ~1 sn
+    geç gösterir). Bakışta göz yana gidip hemen ortaya döner; çift kırpmada iki kırpma arka arkaya, yarım saniye kadar arayla yapılır ("kırp-kırp"; 0,7 sn'den yavaşı çift
+    sayılmaz); DİNLEN'de gözler
+    açıktır, ekrana normal bakılır. Yönerge ekrandayken kaydedilen sinyal o yönergeyle <b>otomatik etiketlenir</b>
+    (<code>als\sunucu\veri\kayitlar\*.csv</code>).</li>
+  <li>Her denekten farklı günlerde en az 3 oturum al (2 kişi × 3 gün ≈ 6 oturum, ~500 pencere). Arada elektrotları çıkarıp yeniden tak:
+    model bu değişkenliği de öğrenmeli.</li>
+  <li><b>Eğitimi başlat</b> (ya da <code>egit.bat</code>). Kural tabanlı, Random Forest ve 1D-CNN aynı pencerelerde,
+    <b>oturum bazlı</b> çapraz doğrulamayla (model test oturumunu hiç görmez) karşılaştırılır; doğruluk, makro F1 ve karışıklık
+    matrisleri panelde ve <code>veri\model\rapor.md</code>'de. En yüksek makro F1'li model <code>als\cihaz\include\model.h</code>'a yazılır.</li>
+  <li>PlatformIO'da cihaz projesini tekrar <b>Upload</b> et. Seri monitörde <code>Model: cnn (...)</code> görünür.
+    Panel → Ayarlar'dan "Kural tabanlı" / "Yapay zekâ modeli" arasında canlı geçiş yapıp farkı gösterebilirsin.</li>
+</ol>
+<div class="not"><b>TinyML:</b> CNN ~3.400 parametre. Ağırlıklar int8'e çevrilir (float32 13,4 KB → int8 3,5 KB), doğruluk farkı raporda
+"1D-CNN (float32)" ile "1D-CNN (int8, cihazdaki)" satırlarında görülür. Cihazdaki C kodu ile Python'daki karşılığının aynı sonucu
+verdiği <code>testler\test_c_python.py</code> ile kontrol edilir. <b>Kişiye uyarlama:</b> 1 dakikalık kalibrasyon kişinin bakış ve kırpma
+genliğini ölçer; model normalize edilmiş sinyali görür, böylece farklı kişilerde ve günlerde aynı ölçekte çalışır.</div>
+
+<!-- ================================================================== -->
+<h2 id="sinyal">10. Sinyal nasıl görünür</h2>
+<figure>
+<img src="belgeler/sinyal_ornekleri.png" alt="Sola bakış, sağa bakış, tek kırpma ve çift kırpmanın EOG sinyali">
+<figcaption>Bu yerleşimde sola bakış ve kırpma aşağı doğru, sağa bakış yukarı doğru sapma yapar (sentetik örnek).</figcaption>
+</figure>
+<p>AD8232 kalp sinyali için yapılmıştır; içindeki yüksek geçiren filtre (~0,5 Hz) bakışın kalıcı seviye değişimini sönümlenen bir darbeye
+çevirir. Bu yüzden "bakıp geri dönmek" iki zıt darbe üretir; kırpmanın ardından ise yarım boyda bir geri salınım gelir. Sola bakış ile
+tek kırpma aynı yöndedir; ikisini ayıran, darbenin şekli ve ardından gelen salınımın boyudur. Kural tabanlı yöntemin zorlandığı,
+yapay zekânın öğrendiği fark budur. Gerçek elektrotla genlikler kişiye göre 100-600 mV arasında değişir.</p>
+
+<!-- ================================================================== -->
+<h2 id="simulator">11. Donanımsız deneme ve sunum yedeği</h2>
+<p><code>baslat.bat</code> açıkken <code>simulator.bat</code>: sanal cihaz sunucuyu bulur, sentetik EOG üretir (doğal kırpmalar
+dahil), cihazdaki algoritmanın aynısıyla tanır; sanal hasta 30-60 sn'de bir cümle seçer. Hangi parçaların takılı olduğunu cihazın
+<code>ayarlar.h</code>'ından okur (MPU6050 açıksa baş hareketleri de üretilir). Panelden kalibrasyon ve veri toplama
+da çalışır. Seçenekler: <code>--senaryo acil</code> (20 sn sonra acil çağrı), <code>--senaryo sessiz</code> (panelden "Test: göz
+hareketi gönder" ile sür), <code>--model cnn</code>, <code>--hiz 4</code> (oturumlar 4 kat hızlı). Gerçek cihazla aynı anda çalıştırma.
+Sentetik veri sadece denemek içindir; cihaza yüklenecek model gerçek kayıtlarla eğitilmeli.</p>
+
+<!-- ================================================================== -->
+<h2 id="sorun">12. Sorun giderme</h2>
+<div class="tablo"><table>
+<tr><th>Belirti</th><th>Olası neden / çözüm</th></tr>
+<tr><td>"Sunucu bulunamadı" / panelde "Cihaz bekleniyor"</td><td>baslat.bat açık mı? Güvenlik duvarında Python'a Özel ağ izni. Cihaz ve bilgisayar aynı Wi-Fi'de mi?</td></tr>
+<tr><td>Panelde "Elektrot teması yok", başlıkta E!</td><td>Elektrot kurumuş/kalkmış; kablo çıtçıtı; LO+/LO− bağlı değilse <code>LO_KULLAN 0</code></td></tr>
+<tr><td>Sinyal düz ya da sürekli tavanda/tabanda</td><td>AD8232 beslemesi 3.3V mi, OUTPUT GPIO36'da mı? Elektrot jeli kurumuş olabilir; deriyi sil, yenisini tak</td></tr>
+<tr><td>Sinyal çok gürültülü, dalgalı</td><td>Kablolar sallanıyor (bantla); bilgisayar şarja takılı (USB'yi çıkar); DFPlayer'a kondansatör</td></tr>
+<tr><td>Doğal kırpmalar hareket sanılıyor</td><td>Kalibrasyonu yenile; veri topla ve modeli eğit (kural tabanlı en zayıf yöntem)</td></tr>
+<tr><td>Bakışlar tanınmıyor</td><td>Daha belirgin bak (gözü köşeye kadar götür), sonra ortaya dön. Kalibrasyon genlikleri panelde çok küçükse (&lt; 60 mV) elektrot yerlerini kontrol et</td></tr>
+<tr><td>Hep ters yön</td><td>Kalibrasyonu yenile (yönü kendisi bulur)</td></tr>
+<tr><td>Baş oynayınca istenmeden imleç kayıyor</td><td>Hareket yaparken başı sabit tut. Sorun sürerse MPU6050'yi ekle (bkz. <a href="#sonra">Şimdilik takılmayanlar</a>)</td></tr>
+<tr><td>Ses yok</td><td>Seri monitörde "DFPlayer bulunamadi": TX/RX çapraz mı, SD kart FAT32 mi, dosyalar <code>/mp3/</code> içinde mi? Sessiz anahtarı?</td></tr>
+<tr><td>Ekran boş ya da kaymış</td><td>SDA/SCL yer değişmiş olabilir; görüntü kaymışsa <code>OLED_SH1106 1</code></td></tr>
+<tr><td>Kart kendini resetliyor</td><td>Güç yetersiz (DFPlayer çalarken); sağlam powerbank, kondansatör. MT3608 5.0 V mu?</td></tr>
+<tr><td>Telegram gelmiyor</td><td>Panel → Ayarlar'da botun altındaki yazıya bak: "Token yanlış" ya da "Telegram'a ulaşılamıyor" yazar. Sohbet
+eklendi mi, bilgisayarda internet var mı? "Conflict" yazıyorsa aynı bot iki sunucuda açıktır; birini kapat</td></tr>
+</table></div>
+
+<!-- ================================================================== -->
+<h2 id="dosyalar">13. Dosyalar</h2>
+<div class="tablo"><table>
+<tr><th>Yol</th><th>İçerik</th></tr>
+<tr><td><code>als/cihaz/</code></td><td>ESP32 PlatformIO projesi. <code>src/main.cpp</code> donanım, ağ, örnekleme, tanıma;
+<code>src/arayuz.cpp</code> ekran, menüler, yazma, yönergeli oturum; <code>include/eog_isleme.h</code> sinyal işleme ve kural tabanlı
+sınıflandırıcı; <code>include/siniflandirici.h</code> cihazda RF/CNN; <code>include/model.h</code> eğitilen model (otomatik);
+<code>include/ayarlar.h</code> ayarlar; <code>include/sesler.h</code> cümleler; <code>include/kelimeler.h</code> öneri sözlüğü</td></tr>
+<tr><td><code>als/sunucu/</code></td><td><code>app.py</code> panel + başlatma; <code>mqtt_broker.py</code> MQTT aracısı; <code>cihaz.py</code> cihazla
+haberleşme, kayıt, uyarılar; <code>telegram_bot.py</code>; <code>veritabani.py</code> SQLite; <code>kesif.py</code> UDP keşif;
+<code>egit.py</code> eğitim ve karşılaştırma; <code>yz/</code> sinyal işlemenin Python karşılığı, model aktarma, sentetik veri;
+<code>cihaz_simulatoru.py</code>; <code>testler/</code></td></tr>
+<tr><td><code>als/sunucu/veri/</code></td><td>Çalışınca oluşur: <code>als.db</code> (mesajlar, hareketler, uyarılar), <code>kayitlar/</code> (eğitim verisi),
+<code>model/</code> (rapor, karışıklık matrisleri), <code>ayarlar.json</code> (Telegram)</td></tr>
+<tr><td><code>als/sd_kart/mp3/</code></td><td>microSD'ye kopyalanacak 27 ses dosyası</td></tr>
+</table></div>
+<p class="alt">Testler: <code>als\sunucu</code> klasöründe <code>%USERPROFILE%\als_venv\Scripts\python.exe -m unittest discover -s testler</code>
+(C karşılaştırma testi için MSYS2 g++ gerekir; yoksa atlanır).</p>
+</main>
+</body>
+</html>
