@@ -1,7 +1,7 @@
 # ALS Göz İletişim Sistemi
 
 Göz hareketiyle (EOG) iletişim: **sola/sağa bakış** menüde gezer, **çift kırpma** seçer. Seçilen cümle hoparlörden okunur,
-MQTT ile bakıcı paneline (ve kurulunca Telegram'a) gider. Tanımayı ESP32 üzerindeki 1D-CNN yapar.
+**Blynk** ile bakıcının telefonuna ve MQTT ile bilgisayardaki panele gider. Tanımayı ESP32 üzerindeki 1D-CNN yapar.
 
 - [KURULUM.html](KURULUM.html): bağlantı şeması, elektrot yerleri, kurulum, kullanım, sorun giderme (indirip tarayıcıda aç)
 - [NOTLAR.md](NOTLAR.md): mimari, dosyalar, kararların nedenleri
@@ -16,24 +16,27 @@ MQTT ile bakıcı paneline (ve kurulunca Telegram'a) gider. Tanımayı ESP32 üz
 | ESP32 + OLED + AD8232 + DFPlayer, gözle menü | Gerçek kişide çalışıyor |
 | Kalibrasyon (sesli yönergeli) | Çalışıyor: bakış 138 mV, kırpma 72 mV, gürültü 8 mV |
 | Cihazdaki model | 1D-CNN, int8. Oturum bazlı testte CNN %96,1 · Random Forest %92,2 · kural %89,3 |
-| Sunucu, panel, kayıt, eğitim hattı | Çalışıyor, 21 otomatik test geçiyor |
-| Telegram | Kod hazır, sahte sunucuyla denendi; **gerçek botla denenmedi** |
+| Sunucu, panel, kayıt, eğitim hattı | Çalışıyor, 27 otomatik test geçiyor; oturum, gün ve kişi bazlı test var |
+| Bakıcı bildirimi: Blynk | Cihaz kodu yazıldı (`cihaz/src/bulut.cpp`); **Blynk hesabıyla karta yüklenip denenmedi** |
+| Telegram (eski yol, isteğe bağlı) | Sunucu kodu hazır, sahte sunucuyla denendi; gerçek botla denenmedi |
 
-**%96 iyimser bir sayıdır:** 1 kişi, 1 gün, 103 pencere; ayrıca her oturum kendi etiketlerinden hesaplanan kalibrasyonla
-normalleştiriliyor. Canlı kullanımda hareketlerin yaklaşık dörtte biri "emin değil" diye reddedildi, en çok sola bakışta.
+**%96 iyimser bir sayıdır:** 1 kişi, 1 gün, 103 pencere; ayrıca test oturumu kendi etiketlerinden hesaplanan kalibrasyonla
+normalleştiriliyordu (eğitim hattı artık aynı günün kalibrasyon kaydını kullanıyor; bu kayıtlarla yeniden eğitilince daha
+gerçekçi sayı çıkar). Canlı kullanımda hareketlerin yaklaşık dörtte biri "emin değil" diye reddedildi, en çok sola bakışta.
 
 ## İlk kurulum (yeni bilgisayar)
 
-1. Python 3.11 ve VS Code + PlatformIO kur. Depoyu indir.
+1. Python 3.11 (3.13 de olur) ve VS Code + PlatformIO kur. Depoyu indir.
 2. `sunucu\kurulum.bat` çalıştır (yaklaşık 1,5 GB).
 3. `cihaz\include\gizli.ornek.h` dosyasını **`gizli.h`** adıyla kopyala, Wi-Fi adını ve şifresini yaz (2,4 GHz ağ).
+   Blynk'in üç satırını da buraya ekle (bkz. 4. iş).
 4. VS Code → PlatformIO → Open Project → `cihaz` → Upload. Kart bulunamazsa `yerel.ornek.ini`'yi `yerel.ini` adıyla kopyalayıp
    CP210x portunun numarasını yaz. "Connecting..." satırında takılırsa BOOT düğmesine basılı tut.
 5. `sunucu\baslat.bat` → `http://localhost:5050`. Güvenlik duvarı sorarsa **Özel ağlar**'a izin ver. Bilgisayar ve kart aynı
    ağda olmalı; kart sunucuyu kendisi bulur.
 6. SD kart yeniden hazırlanacaksa `sd_kart\mp3` **klasörünü** FAT32 kartın köküne kopyala.
 
-Depoda olmayanlar: Wi-Fi bilgisi, Telegram token'ı, EOG kayıtları (`sunucu\veri`), öneri belgesi. Utkuhan'ın kayıtlarıyla
+Depoda olmayanlar: Wi-Fi bilgisi ve Blynk token'ı (`gizli.h`), Telegram token'ı, EOG kayıtları (`sunucu\veri`), öneri belgesi. Utkuhan'ın kayıtlarıyla
 birlikte eğitmek için `sunucu\veri\kayitlar` klasörünü ondan al ve aynı yere koy.
 
 ## Kalan işler (sırayla)
@@ -52,29 +55,33 @@ birlikte eğitmek için `sunucu\veri\kayitlar` klasörünü ondan al ve aynı ye
 
 **Bitti sayılır:** 2 kişi × 3 gün, panelde durumları "tamam".
 
-### 2. Gün ve kişi bazlı testi ekle (`sunucu/egit.py`)
-Öneride "farklı günlerde alınan kayıtlarla test" sözü var; `katlar()` şu an oturuma göre ayırıyor (`veri["grup"]`).
-- Kayıt meta verisindeki `baslangic` ile "bir günü dışarıda bırak", `kisi` ile "bir kişiyi dışarıda bırak" ekle.
-- Test oturumunu kendi etiketlerinden değil, **aynı gün yapılmış kalibrasyon kaydından** hesaplanan değerlerle normalleştir
-  (`veri_seti` içindeki `kalibrasyon_kayittan`).
-
-**Bitti sayılır:** `rapor.md`'de oturum, gün ve kişi bazlı sonuçlar görünüyor.
+### 2. Gün ve kişi bazlı test — yapıldı (2 Aralık 2026)
+`egit.py` üç testi birden yapıp `rapor.md`'ye (ve panele) yazıyor: oturum bazlı, gün bazlı (bir kişinin bir günü dışarıda),
+kişi bazlı (bir kişi dışarıda). Test oturumu **aynı günün kalibrasyon kaydıyla** normalleştiriliyor; o gün kalibrasyonu
+olmayan oturum raporda listeleniyor. Otomatik model seçimi gün bazlı sonuca göre. Gün ve kişi bazlı sonuç için en az
+2 gün / 2 kişi gerekir, yani 1. adımdaki kayıtlarla anlam kazanır. Her gün kayda **kalibrasyonla** başla.
 
 ### 3. Yeniden eğit ve karta yükle
 Panel → Eğitimi başlat (ya da `egit.bat`) → `cihaz/include/model.h` yenilenir → Upload. Açılışta seri monitörde `Model: ...`
 satırını kontrol et. Mevcut model tek kişiyle eğitildi, sende kötü çalışabilir; o zamana kadar panel → Ayarlar'dan "Kural tabanlı" seç.
 
-### 4. Telegram botu
-1. @BotFather → `/newbot`. Token'ı **yalnızca panele** yapıştır (Ayarlar), Kaydet; "Bot bulundu" yazmalı.
-2. Bakıcının telefonundan bota Başlat → panelde Ekle → Test mesajı gönder.
+### 4. Blynk bildirimleri (2 Aralık kararı: Telegram yerine)
+Neden Blynk: derste işlendi (5. ve 7. hafta), hocanın örnek projesi de bildirimi Blynk ile yapıyor; cihaz Blynk'e doğrudan
+bağlandığı için bilgisayar kapalıyken de bildirim gider. Arduino Cloud'un ücretsiz planında telefona bildirim (Trigger) yok.
+1. blynk.cloud'da hesap aç, şablonu kur: olaylar `mesaj`, `acil`, `acil_iptal`, `elektrot`; V0 son mesaj, V1 acil, V2 Geliyorum
+   düğmesi, V3 elektrot (adım adım: KURULUM.html, bölüm 6.4).
+2. Cihaz sayfasındaki üç satırı (`BLYNK_TEMPLATE_ID`, `BLYNK_TEMPLATE_NAME`, `BLYNK_AUTH_TOKEN`) `gizli.h`'a yapıştır, Upload.
+3. Elektrotsuz dene: seri monitörde `d` `s` ile EVET'i seç; telefonda "Geliyorum"a bas.
 
-**Bitti sayılır:** gözle seçilen cümle telefona düşüyor; "Geliyorum"a basınca cihazın ekranında ve hoparlöründe çıkıyor.
+**Bitti sayılır:** seçilen cümle telefona bildirim olarak düşüyor; "Geliyorum"a basınca cihazın ekranında ve hoparlöründe çıkıyor;
+acil çağrı "Critical" bildirim olarak geliyor.
 
 ### 5. Gözle yazı yazma ve hız ölçümü
 YAZI YAZ hiç denenmedi. Kısa bir mesajı birkaç kez yazıp gönder; panel → Mesajlar'daki harf/dk değerini rapora al.
 
 ### 6. Donanım
-- **Pil:** öneride "yalnızca pille çalışma" yazıyor. 18650 + TP4056 gerekli, MT3608 var. MT3608'i bağlamadan önce **5,0 V**'a ayarla.
+- **Güç:** powerbank kullanılacak (2 Aralık kararı); 18650, TP4056 ve MT3608 gerekmiyor. Elektrot takılıyken powerbank
+  şarjda olmasın. Raporda: öneri "yalnızca pille çalışma" diyordu, powerbank de korumalı bir Li-ion pil paketi.
 - **Ses:** DFPlayer VCC-GND arasına 470-1000 µF, RX hattına 1 kΩ; 3 Ω yerine 8 Ω hoparlör daha iyi.
 - Buton 1-2 ve sessiz anahtarı denenmedi. Pinler KURULUM.html, bölüm 3.
 
@@ -84,7 +91,8 @@ Utkuhan'a sor. Yeni modelle 10 dakika serbest kullanımda kaç yanlış seçim o
 
 ### 8. Rapor ve sunum
 - Sonuç tabloları ve karışıklık matrisleri: `sunucu\veri\model`.
-- Öneriden sapmaları gerekçelendir: ESP32-S3 yerine WROOM, 2,8" TFT yerine 0,96" OLED.
+- Öneriden sapmaları gerekçelendir: ESP32-S3 yerine WROOM, 2,8" TFT yerine 0,96" OLED, pil modülü yerine powerbank,
+  Telegram yerine Blynk (Telegram / Blynk / Arduino Cloud karşılaştırması).
 - Prova: gözle cümle seç (hoparlör okusun), kısa mesaj yaz, ikisi de telefona gitsin. Yedek: `simulator.bat`.
 
 ## Dikkat

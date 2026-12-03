@@ -35,7 +35,8 @@
 <main>
 <h1>ALS Göz İletişim Sistemi: Kurulum ve Bağlantılar</h1>
 <p class="alt">Göz hareketiyle (EOG) iletişim: sola bak / sağa bak ile ekranda gezinme, çift kırpma ile seçme.
-Cihaz: ESP32 + AD8232 + OLED + DFPlayer. Sunucu: Python (MQTT, web paneli, Telegram, yapay zekâ eğitimi).</p>
+Cihaz: ESP32 + AD8232 + OLED + DFPlayer. Bulut: Blynk (bakıcının telefonuna bildirim). Sunucu: Python (MQTT, web paneli,
+kayıt, yapay zekâ eğitimi).</p>
 
 <ol class="icerik">
   <li><a href="#sistem">Sistem nasıl çalışır</a></li>
@@ -64,8 +65,10 @@ Cihaz: ESP32 + AD8232 + OLED + DFPlayer. Sunucu: Python (MQTT, web paneli, Teleg
     Doğal tek kırpmalar "dinlenme" sayılır, yani hiçbir şey yapmaz. Model (1D-CNN ya da Random Forest) bilgisayarda
     eğitilip <code>model.h</code> olarak ESP32'ye gömülür (TinyML), ağ olmadan da çalışır.</li>
   <li><b>Arayüz:</b> OLED'de döner menü: sola/sağa bakış imleci kaydırır, çift kırpma seçer. Hazır cümle hoparlörden okunur.</li>
-  <li><b>IoT:</b> Seçilen mesaj Wi-Fi + MQTT ile sunucuya gider, bakıcı panelinde görünür, Telegram ile bakıcının telefonuna düşer.
-    Bakıcı "Geliyorum" derse hastanın ekranında "Bakıcınız geliyor" yazar ve hoparlörden söylenir. Her şey kayıt altındadır.</li>
+  <li><b>IoT:</b> Seçilen mesaj Wi-Fi ile <b>Blynk</b> bulutuna gider ve bakıcının telefonuna bildirim olarak düşer; cihaz Blynk'e
+    doğrudan bağlandığı için bilgisayar kapalıyken de çalışır. Bilgisayardaki sunucu açıksa mesaj MQTT ile oraya da gider, panelde
+    görünür ve kayıt altına alınır. Bakıcı Blynk uygulamasında ya da panelde "Geliyorum"a basarsa hastanın ekranında
+    "Bakıcınız geliyor" yazar ve hoparlörden söylenir.</li>
 </ol>
 <div class="not">MQTT konuları: cihaz → <code>als/als1/mesaj, olay, durum, ekran, ham, oturum, baglanti</code>;
 sunucu → <code>als/als1/komut</code>. Cihaz sunucunun IP'sini bilmez: açılışta UDP 5002'ye "ALS_KIM" yayını atar, sunucu cevap verir.</div>
@@ -81,8 +84,8 @@ sunucu → <code>als/als1/komut</code>. Cihaz sunucunun IP'sini bilmez: açılı
 <tr><td>DFPlayer Mini + 8 Ω hoparlör</td><td>Hazır cümleleri seslendirme</td><td>Sepette</td></tr>
 <tr><td>microSD kart (32 GB'a kadar, FAT32)</td><td>Ses dosyaları</td><td><b>Ek al</b> (eski bir kart da olur)</td></tr>
 <tr><td>2 tact buton, 2 sürgülü anahtar</td><td>Bakıcı butonları, sessiz anahtarı, güç anahtarı</td><td>Sepette</td></tr>
-<tr><td>MT3608 yükseltici</td><td>Pil (3.7 V) → 5 V</td><td>Sepette (sadece pil seçeneğinde)</td></tr>
-<tr><td>18650 pil + yuvası + TP4056 şarj modülü</td><td>Cihazın pille çalışması</td><td><b>Ek al</b> ya da başlangıçta USB powerbank kullan</td></tr>
+<tr><td>USB powerbank</td><td>Cihazın beslemesi (2 Aralık kararı: pil modülü yerine)</td><td>Var</td></tr>
+<tr><td>MT3608 yükseltici, 18650 pil + yuvası + TP4056</td><td>Pil seçeneği (kullanılmıyor)</td><td>Gerekmiyor</td></tr>
 <tr><td>1 kΩ direnç, 470 µF kondansatör (isteğe bağlı)</td><td>DFPlayer hattı ve beslemesi için gürültü azaltma</td><td>Varsa</td></tr>
 <tr><td>Breadboard, pertinaks, jumper kablolar</td><td>Montaj</td><td>Sepette</td></tr>
 </table></div>
@@ -351,11 +354,14 @@ hem yatay bakışı hem göz kırpmayı görür.</figcaption>
 Şebekeye bağlı cihazdaki bir arıza akımı doğrudan yüze ulaşabilir. Kodu yükledikten sonra USB'yi çıkar ve cihazı pille / powerbank'le çalıştır.
 Seri monitör gerekiyorsa dizüstü bilgisayarın şarj kablosunu çıkar (bilgisayar pilden çalışsın). Bu yüzden veri de Wi-Fi ile gönderiliyor.</div>
 <ol class="adim">
-  <li><b>Başlangıç için (önerilen):</b> USB powerbank → ESP32'nin USB girişi. Ek parça gerekmez, en güvenlisi.</li>
-  <li><b>Kalıcı kutu için:</b> 18650 → TP4056 (şarj) → GÜÇ anahtarı → MT3608 → ESP32 5V/VIN ve DFPlayer VCC.
+  <li><b>Seçilen (2 Aralık):</b> USB powerbank → ESP32'nin USB girişi. Ek parça gerekmez, en güvenlisi.
+    Elektrotlar takılıyken powerbank'i şarja takma (prize bağlanmış olur). Bazı powerbank'ler az akım çekilince kapanır;
+    cihaz Wi-Fi açıkken genelde yeterli akım çeker, kapanırsa başka bir powerbank dene.</li>
+  <li><b>Kullanılmayan seçenek:</b> 18650 → TP4056 (şarj) → GÜÇ anahtarı → MT3608 → ESP32 5V/VIN ve DFPlayer VCC.
     <span style="color:var(--uyari)"><b>MT3608'i bağlamadan önce</b> çıkışını multimetreyle ölçüp trimpotla <b>5.0 V</b>'a ayarla.</span>
     Kutudan çıktığı haliyle 20 V'un üstünde olabilir ve ESP32'yi yakar.</li>
-  <li>Cihazdaki <code>PIL_PIN</code> ile pil gerilimi panelde izlenebilir (bölücü dirençler, bkz. tablo).</li>
+  <li>Cihazdaki <code>PIL_PIN</code> ile pil gerilimi panelde izlenebilir (bölücü dirençler, bkz. tablo). Yalnız pil
+    seçeneğinde işe yarar; powerbank çıkışı hep 5 V olduğundan doluluk ölçülemez, powerbank'in kendi ışıklarına bak.</li>
   <li>DFPlayer ses çalarken akım çeker; AD8232'nin beslemesine parazit biner. Cihaz ses çalarken (ve hemen sonrasında)
     göz hareketlerini zaten yok sayar. DFPlayer'a 470 µF, AD8232'ye 10 µF + 100 nF kondansatör eklemek sinyali temizler.</li>
   <li>Bu bir ders projesidir, tıbbi cihaz değildir: gerçek bir hastada yalnız başına güvenilecek tek iletişim aracı olarak kullanılmamalı.</li>
@@ -370,10 +376,11 @@ Seri monitör gerekiyorsa dizüstü bilgisayarın şarj kablosunu çıkar (bilgi
   <li><code>als\sunucu\baslat.bat</code> → tarayıcıda <code>http://localhost:5050</code>. Aynı ağdaki telefondan da açılır
     (pencerede yazan <code>http://192.168.x.x:5050</code> adresi).</li>
   <li>Windows "Güvenlik Duvarı Python'u engelledi" derse <b>Özel ağlar</b>'a izin ver. Cihaz sunucuyu bulamıyorsa ilk bakılacak yer burası.</li>
-  <li>Telegram (isteğe bağlı): @BotFather'a <code>/newbot</code> yazıp bot oluştur, verilen token'ı panel → Ayarlar'a yapıştır,
-    Kaydet'e bas; altta "Bot bulundu: @..." yazmalı. Bakıcının telefonundan o bota girip <b>Başlat</b>'a bas, panelde çıkan
-    "Ekle"ye, sonra "Test mesajı gönder"e bas. Token şifre gibidir, kimseyle paylaşma; <code>sunucueriyarlar.json</code>'da
-    durur, klasörü birine verirken bu dosyayı çıkar. Bildirim için sunucunun açık ve internete bağlı olması gerekir.</li>
+  <li>Telegram (isteğe bağlı, eski yol; bakıcı bildirimleri artık Blynk'ten gidiyor, bkz. <a href="#blynk">6.4</a>):
+    @BotFather'a <code>/newbot</code> yazıp bot oluştur, verilen token'ı panel → Ayarlar'a yapıştır, Kaydet'e bas; altta
+    "Bot bulundu: @..." yazmalı. Bakıcının telefonundan o bota girip <b>Başlat</b>'a bas, panelde çıkan "Ekle"ye, sonra
+    "Test mesajı gönder"e bas. Token şifre gibidir, kimseyle paylaşma; <code>sunucu\veri\ayarlar.json</code>'da durur, klasörü
+    birine verirken bu dosyayı çıkar. Telegram bildirimi için sunucunun açık ve internete bağlı olması gerekir.</li>
 </ol>
 <h3>6.2 Ses kartı</h3>
 <p><code>als\sd_kart\mp3</code> klasörünü FAT32 biçimli microSD kartın <b>köküne</b> kopyala (kartta <code>/mp3/0001.mp3 … 0027.mp3</code>).
@@ -382,18 +389,44 @@ Sesler Windows'un Türkçe "Tolga" sesiyle üretildi; cümleleri değiştirirsen
 <h3>6.3 Cihaz yazılımı</h3>
 <ol class="adim">
   <li>VS Code → PlatformIO → <b>Open Project</b> → <code>als\cihaz</code> klasörü (otopark projesinden ayrı açılır).</li>
-  <li><code>include\ayarlar.h</code>: Wi-Fi adı/şifresi <code>include\gizli.h</code>'ta (yoksa <code>gizli.ornek.h</code>'ı kopyala); donanımına göre seçenekler
+  <li><code>include\ayarlar.h</code>: Wi-Fi adı/şifresi ve Blynk'in üç satırı <code>include\gizli.h</code>'ta (yoksa
+    <code>gizli.ornek.h</code>'ı kopyala; Blynk satırları için bkz. 6.4); donanımına göre seçenekler
     (<code>OLED_SH1106</code>, <code>DF_BUSY_PIN</code>, <code>LO_KULLAN</code>, <code>PIL_PIN</code>). Takılmayan parçalar
     <code>MPU_VAR</code>, <code>BUZZER_VAR</code>, <code>DHT_VAR</code> = 0 (bkz. <a href="#sonra">Şimdilik takılmayanlar</a>).</li>
   <li>USB ile bağla (elektrotlar takılı değilken!) → Upload. Seri monitör 115200.</li>
 </ol>
+<h3 id="blynk">6.4 Blynk (bakıcının telefonuna bildirim)</h3>
+<p>Derste işlenen Blynk IoT kullanılır. Ücretsiz plan yeter: 5 cihaz, ayda 100.000 mesaj, cihaz başına günde 100 bildirim, 1 kullanıcı.
+Göz hareketleri Blynk'e gitmez; yalnızca seçilen cümle, yazılan mesaj, acil çağrı ve elektrot uyarısı gider.</p>
+<ol class="adim">
+  <li><b>blynk.cloud</b>'da ücretsiz hesap aç. Telefona <b>Blynk IoT</b> uygulamasını kur, aynı hesapla gir (ücretsiz planda tek
+    kullanıcı var: bakıcı da bu hesapla girer).</li>
+  <li>Developer Zone → My Templates → <b>New Template</b>: ad "ALS Goz Iletisim", donanım ESP32, bağlantı WiFi.</li>
+  <li><b>Datastreams</b> → New Datastream → Virtual Pin (adlar serbest, pinler ve türler aynı olmalı):
+    <code>V0</code> "Son mesaj" String · <code>V1</code> "Acil" Integer 0-1 · <code>V2</code> "Geliyorum" Integer 0-1 ·
+    <code>V3</code> "Elektrot" Integer 0-1.</li>
+  <li><b>Events &amp; Notifications</b> → dört olay; <b>Event Code</b> tam olarak şunlar olmalı:
+    <code>mesaj</code> (Info), <code>acil</code> (Critical), <code>acil_iptal</code> (Info), <code>elektrot</code> (Warning).
+    Her birinin Notifications sekmesinde bildirimleri aç, alıcı olarak cihaz sahibini seç (push; istersen e-posta).
+    <b>Limits</b> bölümünde "Event will be sent to user only once per" varsayılanı 1 saattir: <b>1 second</b> yap, yoksa saatte
+    yalnız ilk mesaj bildirim olur. Telefonun sessiz modunu delen "critical alert" yalnız Enterprise planında var.</li>
+  <li><b>Web Dashboard</b> ve telefondaki pano: V0 için Label, V1 ve V3 için LED, V2 için Button (Push kipi, adı "Geliyorum").</li>
+  <li>Şablonu kaydet. <b>Devices → New Device → From template</b> → bu şablon. Cihaz sayfasında görünen üç satırı
+    (<code>BLYNK_TEMPLATE_ID</code>, <code>BLYNK_TEMPLATE_NAME</code>, <code>BLYNK_AUTH_TOKEN</code>) <code>cihaz\include\gizli.h</code>'a
+    yapıştır, sonra cihaz yazılımını yükle. Token şifre gibidir, paylaşma; <code>gizli.h</code> GitHub'a gitmez.</li>
+  <li>Deneme (elektrot gerekmez): seri monitörde <kbd>i</kbd> → <code>blynk:bagli</code>. Ekranın sağ üstünde <b>B</b> görünür.
+    <kbd>d</kbd> <kbd>s</kbd> ile EVET'i seç → telefona "mesaj" bildirimi düşer, ekranda "Bakıcıya iletildi". Telefonda
+    "Geliyorum"a bas → ekranda "Bakıcınız geliyor", hoparlör söyler.</li>
+</ol>
+<div class="not">Token satırları yoksa cihaz Blynk'siz derlenir ve eskisi gibi yalnız bilgisayardaki panelle çalışır. Blynk'in
+bağlantısı yönergeli oturum sırasında kurulmaz (ham veri gecikmesin); oturum bitince bağlanır.</div>
 
 <!-- ================================================================== -->
 <h2 id="test">7. İlk çalıştırma ve parça parça test</h2>
 <p>Her şeyi bir anda bağlama. Sırayla ekle, her adımda çalıştığını gör. Seri monitörde <kbd>h</kbd> komut listesini verir.</p>
 <div class="tablo"><table>
 <tr><th>#</th><th>Ne bağlı</th><th>Nasıl denenir</th><th>Beklenen</th></tr>
-<tr><td>1</td><td>Sadece ESP32</td><td>Seri monitörde <kbd>a</kbd> <kbd>d</kbd> <kbd>s</kbd> (sola/sağa/çift kırp taklidi), <kbd>i</kbd> (durum)</td><td>"MESAJ ..." satırları; Wi-Fi bağlanır, "Sunucu bulundu", "MQTT baglandi"</td></tr>
+<tr><td>1</td><td>Sadece ESP32</td><td>Seri monitörde <kbd>a</kbd> <kbd>d</kbd> <kbd>s</kbd> (sola/sağa/çift kırp taklidi), <kbd>i</kbd> (durum)</td><td>"MESAJ ..." satırları; Wi-Fi bağlanır, "Blynk baglandi" (token varsa), "Sunucu bulundu", "MQTT baglandi"</td></tr>
 <tr><td>2</td><td>+ OLED</td><td>Açılış</td><td>"ALS İLETİŞİM", sonra ANA MENÜ. <kbd>a</kbd>/<kbd>d</kbd> ile imleç gezer, <kbd>s</kbd> ile seçilen öğe yanıp söner</td></tr>
 <tr><td>3</td><td>+ DFPlayer, SD kart, hoparlör</td><td>Panel → Ayarlar → Hoparlör → Çal</td><td>Seçilen cümle okunur. Seri monitörde "DFPlayer hazir"</td></tr>
 <tr><td>4</td><td>+ Butonlar, anahtar</td><td>Buton 2 kısa bas; anahtarı kaydır</td><td>Ekran DURAKLATILDI; başlıkta "M" (sessiz)</td></tr>
@@ -424,8 +457,9 @@ Hareket yaparken başını sabit tut: baş dönünce gözler ters yöne döner v
     (sık kullanılan kelimeler + hastanın daha önce yazdıkları); öneri seçilince kelime tamamlanır. BOŞLUK, SİL, GÖNDER, ÇIK.
     Yazma hızı (harf/dk) panelde ölçülür.</li>
   <li><b>ACİL ÇAĞRI:</b> onay ister (çift kırp: evet). Hoparlör 2 dakika boyunca 10 saniyede bir "Acil durum! Lütfen hemen gelin!"
-    der (sessiz anahtarı açık olsa da). Telegram'a acil bildirim gider, yanıtlanmazsa dakikada bir tekrarlanır.
-    Hasta iki anonsun arasında çift kırparak iptal edebilir; bakıcı Buton 2 ya da paneldeki "Geliyorum" ile susturur.</li>
+    der (sessiz anahtarı açık olsa da). Bakıcının telefonuna Blynk'ten acil bildirimi gider; "Geliyorum" denmezse 3 dakikada
+    bir, en çok 3 kez hatırlatılır. Hasta iki anonsun arasında çift kırparak iptal edebilir; bakıcı Buton 2 ya da Blynk
+    uygulamasındaki / paneldeki "Geliyorum" ile susturur.</li>
   <li><b>DURAKLAT:</b> televizyon izlerken vb. Hareketler yok sayılır; devam için 5 sn içinde iki kez çift kırp (ya da Buton 2).</li>
 </ul>
 <h3>Butonlar (bakıcı için)</h3>
@@ -446,9 +480,12 @@ Hareket yaparken başını sabit tut: baş dönünce gözler ters yöne döner v
     (<code>als\sunucu\veri\kayitlar\*.csv</code>).</li>
   <li>Her denekten farklı günlerde en az 3 oturum al (2 kişi × 3 gün ≈ 6 oturum, ~500 pencere). Arada elektrotları çıkarıp yeniden tak:
     model bu değişkenliği de öğrenmeli.</li>
-  <li><b>Eğitimi başlat</b> (ya da <code>egit.bat</code>). Kural tabanlı, Random Forest ve 1D-CNN aynı pencerelerde,
-    <b>oturum bazlı</b> çapraz doğrulamayla (model test oturumunu hiç görmez) karşılaştırılır; doğruluk, makro F1 ve karışıklık
-    matrisleri panelde ve <code>veri\model\rapor.md</code>'de. En yüksek makro F1'li model <code>als\cihaz\include\model.h</code>'a yazılır.</li>
+  <li><b>Eğitimi başlat</b> (ya da <code>egit.bat</code>). Kural tabanlı, Random Forest ve 1D-CNN aynı pencerelerde üç ayrı testle
+    karşılaştırılır: <b>oturum bazlı</b> (model test oturumunu hiç görmez), <b>gün bazlı</b> (bir günün kayıtları, yani o günkü
+    elektrot takışı eğitimde yok) ve <b>kişi bazlı</b> (bir kişinin bütün kayıtları eğitimde yok). Test oturumu, cihazın gerçek
+    kullanımdaki gibi aynı gün yapılan kalibrasyonun değerleriyle normalleştirilir. Doğruluk, makro F1 ve karışıklık matrisleri
+    panelde ve <code>veri\model\rapor.md</code>'de. Gün bazlı testte (o yoksa oturum bazlıda) en yüksek makro F1'li model
+    <code>als\cihaz\include\model.h</code>'a yazılır. Eğitim birkaç dakika sürer.</li>
   <li>PlatformIO'da cihaz projesini tekrar <b>Upload</b> et. Seri monitörde <code>Model: cnn (...)</code> görünür.
     Panel → Ayarlar'dan "Kural tabanlı" / "Yapay zekâ modeli" arasında canlı geçiş yapıp farkı gösterebilirsin.</li>
 </ol>
@@ -492,6 +529,10 @@ Sentetik veri sadece denemek içindir; cihaza yüklenecek model gerçek kayıtla
 <tr><td>Ses yok</td><td>Seri monitörde "DFPlayer bulunamadi": TX/RX çapraz mı, SD kart FAT32 mi, dosyalar <code>/mp3/</code> içinde mi? Sessiz anahtarı?</td></tr>
 <tr><td>Ekran boş ya da kaymış</td><td>SDA/SCL yer değişmiş olabilir; görüntü kaymışsa <code>OLED_SH1106 1</code></td></tr>
 <tr><td>Kart kendini resetliyor</td><td>Güç yetersiz (DFPlayer çalarken); sağlam powerbank, kondansatör. MT3608 5.0 V mu?</td></tr>
+<tr><td>Blynk bildirimi gelmiyor</td><td>Seri monitörde <kbd>i</kbd>: <code>blynk:kapali</code> ise <code>gizli.h</code>'taki üç satırın başında
+"//" kalmış; <code>blynk:yok</code> ise token ya da internet sorunlu (seri monitörde Blynk'in bağlantı satırlarına bak). Olay kodları
+şablondakiyle aynı mı, olayda bildirim açık mı, telefonda Blynk uygulamasına bildirim izni verildi mi? 24 saatte 90 sıradan
+bildirim olduysa seri monitör söyler (acil bildirimleri yine gider)</td></tr>
 <tr><td>Telegram gelmiyor</td><td>Panel → Ayarlar'da botun altındaki yazıya bak: "Token yanlış" ya da "Telegram'a ulaşılamıyor" yazar. Sohbet
 eklendi mi, bilgisayarda internet var mı? "Conflict" yazıyorsa aynı bot iki sunucuda açıktır; birini kapat</td></tr>
 </table></div>
@@ -501,7 +542,8 @@ eklendi mi, bilgisayarda internet var mı? "Conflict" yazıyorsa aynı bot iki s
 <div class="tablo"><table>
 <tr><th>Yol</th><th>İçerik</th></tr>
 <tr><td><code>als/cihaz/</code></td><td>ESP32 PlatformIO projesi. <code>src/main.cpp</code> donanım, ağ, örnekleme, tanıma;
-<code>src/arayuz.cpp</code> ekran, menüler, yazma, yönergeli oturum; <code>include/eog_isleme.h</code> sinyal işleme ve kural tabanlı
+<code>src/arayuz.cpp</code> ekran, menüler, yazma, yönergeli oturum; <code>src/bulut.cpp</code> Blynk bildirimleri;
+<code>include/eog_isleme.h</code> sinyal işleme ve kural tabanlı
 sınıflandırıcı; <code>include/siniflandirici.h</code> cihazda RF/CNN; <code>include/model.h</code> eğitilen model (otomatik);
 <code>include/ayarlar.h</code> ayarlar; <code>include/sesler.h</code> cümleler; <code>include/kelimeler.h</code> öneri sözlüğü</td></tr>
 <tr><td><code>als/sunucu/</code></td><td><code>app.py</code> panel + başlatma; <code>mqtt_broker.py</code> MQTT aracısı; <code>cihaz.py</code> cihazla
