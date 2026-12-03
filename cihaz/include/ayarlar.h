@@ -11,6 +11,20 @@
 // Düşük verici gücü: Wi-Fi'nin akım darbeleri AD8232'nin beslemesine daha az parazit bindirir.
 #define WIFI_GUC       WIFI_POWER_11dBm
 
+// ================================================================ Blynk (bakıcının telefonuna bildirim)
+// gizli.h'ta BLYNK_AUTH_TOKEN varsa açılır. Şablondaki olay kodları ve sanal pinler: src/bulut.cpp başı.
+#ifdef BLYNK_AUTH_TOKEN
+#define BULUT_VAR      1
+#else
+#define BULUT_VAR      0
+#endif
+// Blynk ücretsiz planı cihaz başına günde 100 olay (bildirim) izin verir. Sıradan mesajlar 24 saatte en çok bu kadar
+// bildirim olarak gider, sonrası yalnız panoya yazılır; kalan olaylar acil çağrılara kalır.
+#define BULUT_GUNLUK_OLAY     90
+#define ACIL_HATIRLATMA_MS    180000   // yanıtlanmayan acil çağrı 3 dk'da bir yeniden bildirilir...
+#define ACIL_HATIRLATMA_SAYI  3        // ...en çok bu kadar kez
+#define ELEKTROT_UYARI_MS     120000   // elektrot bu kadar süre temassızsa bakıcıya bildirilir (oturum dışında)
+
 // ================================================================ Sunucu (MQTT)
 // IP yazılmaz: cihaz UDP yayınıyla sunucuyu kendisi bulur (als/sunucu/kesif.py).
 #define KESIF_PORTU    5002          // otopark projesi 5001'i kullanıyor, karışmasın

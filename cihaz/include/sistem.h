@@ -26,6 +26,14 @@ bool wifiBagli();
 bool elektrotTamam();
 bool sessizMi();
 void hamAkisZorla(bool acik);                       // yönergeli oturumda ham veri akışı hep açık
+void komutEkle(const char* json);                   // loop'un işleyeceği komut ({"k":...}), sunucudan gelmiş gibi
+
+// ================================================================ bulut.cpp sağlar (Blynk; BULUT_VAR 0 iken boş)
+void bulutHazirla();                                // setup'ta, görevler başlamadan
+void bulutDongu();                                  // ağ görevinde, Wi-Fi bağlıyken her turda
+bool bulutBagli();
+void bulutMesaj(int id, const char* tur, const char* metin);   // loop'tan: bakıcıya bildirim (iletilince "onay")
+void bulutGeliyor();                                // bakıcı geliyor: Blynk'teki acil durumu kapanır
 
 // ================================================================ arayuz.cpp sağlar
 void arayuzBaslat();

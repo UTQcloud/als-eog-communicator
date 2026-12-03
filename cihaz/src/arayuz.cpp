@@ -190,10 +190,13 @@ static void ortala(const char* s, int y) { oled.drawUTF8((128 - oled.getUTF8Widt
 static void baslikCiz(const char* s) {
   oled.setFont(F_KUCUK);
   oled.drawUTF8(0, 9, s);
-  char d[16] = "";                       // sağ üstte durum: E! elektrot yok, M sessiz, S sunucu, W sadece Wi-Fi
+  // sağ üstte durum: E! elektrot yok, M sessiz, S sunucu (panel), B Blynk (telefon), W sadece Wi-Fi
+  char d[16] = "";
   if (!elektrotTamam()) strcat(d, "E! ");
   if (sessizMi()) strcat(d, "M ");
-  strcat(d, sunucuBagli() ? "S" : (wifiBagli() ? "W" : "-"));
+  if (sunucuBagli()) strcat(d, "S");
+  if (bulutBagli()) strcat(d, "B");
+  if (!sunucuBagli() && !bulutBagli()) strcat(d, wifiBagli() ? "W" : "-");
   int w = oled.getUTF8Width(d);
   oled.setDrawColor(0);
   oled.drawBox(125 - w, 0, w + 3, 11);
@@ -442,7 +445,8 @@ static void ciz() {
       String s2 = bilgi2;
       if (bilgiMesaj >= 0) {
         int d = mesajDurumu(bilgiMesaj);
-        s2 = d == 1 ? "Bakıcıya iletildi" : d < 0 ? "İletilemedi!" : (sunucuBagli() ? "Gönderiliyor..." : "Bağlantı bekleniyor");
+        s2 = d == 1 ? "Bakıcıya iletildi" : d < 0 ? "İletilemedi!"
+           : (sunucuBagli() || bulutBagli()) ? "Gönderiliyor..." : "Bağlantı bekleniyor";
         if (d == 1) {                     // tik işareti
           int x = (128 - oled.getUTF8Width(s2.c_str())) / 2 - 10;
           oled.drawLine(x, 57, x + 3, 60);
@@ -782,7 +786,7 @@ void arayuzDongu() {
   }
   if (alarmCaliyor() && t - acilBas > 120000) alarmSustur();   // alarm 2 dk sonra susar (ekran değişmiş olsa da)
   uint8_t bit = (wifiBagli() ? 1 : 0) | (sunucuBagli() ? 2 : 0) | (elektrotTamam() ? 4 : 0) | (sessizMi() ? 8 : 0) |
-                (kal.gecerli ? 16 : 0);
+                (kal.gecerli ? 16 : 0) | (bulutBagli() ? 32 : 0);
   if (bit != sonBitler) {
     sonBitler = bit;
     cizimGerekli = true;

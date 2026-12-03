@@ -1,12 +1,12 @@
 // ALS göz iletişim cihazı (ESP32 WROOM)
 // Göz çevresindeki elektrotlardan EOG sinyali (AD8232) okunur, göz hareketi tanınır
-// (sola bak / sağa bak / çift kırp), ekrandaki menüde gezinilir; seçilen cümle hoparlörden okunur ve
-// MQTT ile bakıcı paneline (+ Telegram) gider. Cihaz sunucusuz da çalışır (ekran + hoparlör).
+// (sola bak / sağa bak / çift kırp), ekrandaki menüde gezinilir; seçilen cümle hoparlörden okunur,
+// Blynk ile bakıcının telefonuna (bulut.cpp) ve MQTT ile bilgisayardaki panele gider. Cihaz sunucusuz da çalışır.
 //
 // Görevler (FreeRTOS):
 //   ornekleyici (çekirdek 1, yüksek öncelik): 1 kHz ADC → 20 ms ortalama (50 Hz şebeke paraziti silinir)
 //                                              → 100 Hz örnek kuyruğa
-//   ag          (çekirdek 0): Wi-Fi, sunucu keşfi, MQTT. Ekran ve tanıma ağ yüzünden hiç beklemez.
+//   ag          (çekirdek 0): Wi-Fi, Blynk, sunucu keşfi, MQTT. Ekran ve tanıma ağ yüzünden hiç beklemez.
 //   dht         (çekirdek 0, DHT_VAR 1 ise): 10 sn'de bir oda sıcaklığı / nem
 //   loop        (çekirdek 1): örnekleri işler → olay tespiti → sınıflandırma → menü, ekran, ses, butonlar
 //
@@ -98,6 +98,12 @@ static void mqttGeldi(char* konu, byte* veri, unsigned int uz) {
   xQueueSend(gelenKuyruk, &g, 0);
 }
 
+void komutEkle(const char* json) {      // Blynk'ten gelenler de sunucudan gelmiş gibi loop'ta işlenir
+  Gelen g;
+  strlcpy(g.veri, json, sizeof g.veri);
+  xQueueSend(gelenKuyruk, &g, 0);
+}
+
 static void agGorevi(void*) {
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);    // uyku açıkken radyo periyodik uyanır → EOG'ye düzenli parazit bindirir
@@ -136,6 +142,7 @@ static void agGorevi(void*) {
       Serial.printf("Wi-Fi baglandi, IP: %s\n", WiFi.localIP().toString().c_str());
     }
     wifiRssi = WiFi.RSSI();
+    bulutDongu();            // Blynk: bilgisayardaki sunucudan bağımsız, sunucu bulunmasa da çalışır
 
     // 2) Sunucu keşfi: ağa "ALS_KIM" yayını at, "ALS_SUNUCU <port>" cevabının geldiği IP sunucudur
     if (!sunucuVar) {
@@ -214,6 +221,7 @@ static void agGorevi(void*) {
 // ================================================================ bakıcıya mesaj (onaylı)
 // PubSubClient QoS 0 gönderir; mesajın ulaştığından emin olmak için sunucu {"k":"onay","id":..}
 // döner. Onay gelmezse 3 sn'de bir tekrar gönderilir. Acil çağrı 10 dk boyunca denenir.
+// Blynk açıksa mesaj Blynk'e de verilir; Blynk'e iletilince de onay sayılır (sunucu kapalıyken tek yol budur).
 struct Bekleyen {
   int id;
   bool aktif;
@@ -263,10 +271,12 @@ int mesajGonder(const char* tur, const String& metin, uint32_t sureMs, int harf)
   b.id = id;
   b.aktif = true;
   b.deneme = 0;
-  b.sinir = strcmp(tur, "acil") == 0 ? 200 : 4;
+  // Blynk açıksa sıradan mesaja 1 dk tanınır (sunucu yoksa onay Blynk'ten gelir; bulut.cpp MESAJ_OMRU_MS ile aynı)
+  b.sinir = strcmp(tur, "acil") == 0 ? 200 : (BULUT_VAR ? 20 : 4);
   b.son = 0;
   mesajSonucu(id, 0);
   Serial.printf("MESAJ #%d [%s] %s\n", id, tur, metin.c_str());
+  bulutMesaj(id, tur, metin.c_str());
   return id;
 }
 
@@ -274,9 +284,9 @@ static void mesajOnay(int id) {
   for (auto& b : bekleyen)
     if (b.aktif && b.id == id) {
       b.aktif = false;
-      mesajSonucu(id, 1);
       Serial.printf("Mesaj #%d bakiciya iletildi\n", id);
     }
+  if (id > 0) mesajSonucu(id, 1);       // onay hem sunucudan hem Blynk'ten gelebilir; geç gelen de sayılır
 }
 
 static void mesajDongu() {
@@ -695,9 +705,10 @@ static void komutIsle(const char* json) {
   const char* k = d["k"] | "";
   if (strcmp(k, "onay") != 0) Serial.printf("Komut: %s\n", k);
   if (!strcmp(k, "onay")) mesajOnay(d["id"] | -1);
-  else if (!strcmp(k, "geliyor")) {
+  else if (!strcmp(k, "geliyor")) {             // panelden, Telegram'dan ya da Blynk'ten
     alarmSustur();
     arayuzBakiciGeliyor(d["kim"] | "");
+    bulutGeliyor();
   } else if (!strcmp(k, "kalibrasyon")) oturumBaslat(0, 4);
   else if (!strcmp(k, "veri")) oturumBaslat(1, d["tekrar"] | 10);
   else if (!strcmp(k, "iptal")) oturumIptal();
@@ -728,7 +739,8 @@ static void durumYaz() {
                 tespitEsigi(&tesp, &kal));
   Serial.printf("siniflandirici:%s model:%s (%s) kalibrasyon:%s kayip ornek:%lu\n", siniflandirici ? "model" : "kural",
                 MODEL_ADI, MODEL_BILGI, kal.gecerli ? "var" : "YOK (varsayilan)", (unsigned long)kayipOrnek);
-  Serial.printf("ses:%s sessiz:%d", dfVar ? "var" : "yok", sessizMi());
+  Serial.printf("ses:%s sessiz:%d blynk:%s", dfVar ? "var" : "yok", sessizMi(),
+                BULUT_VAR ? (bulutBagli() ? "bagli" : "yok") : "kapali (gizli.h'ta token yok)");
 #if MPU_VAR
   Serial.printf(" mpu:%s", mpuVar ? "var" : "yok");
 #endif
@@ -928,8 +940,10 @@ void setup() {
   gidenKuyruk = xQueueCreate(100, sizeof(Giden));         // ~20 sn'lik ham akış (~46 KB): Wi-Fi takılırsa kayıt kopmasın
   if (!gidenKuyruk) gidenKuyruk = xQueueCreate(24, sizeof(Giden));   // bellek yetmezse eski boy
   gelenKuyruk = xQueueCreate(8, sizeof(Gelen));
+  bulutHazirla();
   xTaskCreatePinnedToCore(ornekleyiciGorevi, "ornekleyici", 4096, nullptr, 10, nullptr, 1);
-  xTaskCreatePinnedToCore(agGorevi, "ag", 8192, nullptr, 2, nullptr, 0);
+  // Blynk SSL el sıkışması (mbedTLS) yığında birkaç KB ister
+  xTaskCreatePinnedToCore(agGorevi, "ag", BULUT_VAR ? 16384 : 8192, nullptr, 2, nullptr, 0);
 #if DHT_VAR
   xTaskCreatePinnedToCore(dhtGorevi, "dht", 3072, nullptr, 1, nullptr, 0);
 #endif
