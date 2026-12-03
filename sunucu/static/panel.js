@@ -341,6 +341,9 @@ async function kayitlarYenile() {
 }
 
 const YONTEM = { kural: "Kural tabanlı", rf: "Random Forest (cihazdaki)", cnn: "1D-CNN (float32)", cnn_int8: "1D-CNN (int8, cihazdaki)" };
+// Sunucu JSON anahtarlarını alfabetik sıralıyor; tablolar rapor.md'deki sırayla görünsün (bilinmeyen anahtarlar sona)
+const SIRA = (sira, nesne) => Object.entries(nesne).sort(([a], [b]) =>
+  (sira.indexOf(a) + 1 || sira.length + 1) - (sira.indexOf(b) + 1 || sira.length + 1));
 async function modelYenile() {
   try {
     const m = await api("/api/model");
@@ -353,17 +356,24 @@ async function modelYenile() {
     const r = m.rapor;
     if (!r) return;
     const secilen = r.secilen === "cnn" ? "cnn_int8" : "rf";
-    const satir = Object.entries(r.sonuc).map(([k, v]) => el("tr", { class: k === secilen ? "secilen" : "" },
-      el("td", {}, YONTEM[k] || k), el("td", { class: "sayi" }, `%${(100 * v.dogruluk).toFixed(1)}`),
-      el("td", { class: "sayi" }, v.makro_f1.toFixed(3)),
-      ...v.duyarlilik.map((d) => el("td", { class: "sayi" }, `%${Math.round(100 * d)}`))));
+    const tablo = (sonuc) => el("div", { class: "tablo-kap" }, el("table", {},
+      el("thead", {}, el("tr", {}, ...["Yöntem", "Doğruluk", "Makro F1", "Dinlenme", "Sol", "Sağ", "Çift"].map((h, i) => el("th", { class: i ? "sayi" : "" }, h)))),
+      el("tbody", {}, ...SIRA(Object.keys(YONTEM), sonuc).map(([k, v]) => el("tr", { class: k === secilen ? "secilen" : "" },
+        el("td", {}, YONTEM[k] || k), el("td", { class: "sayi" }, `%${(100 * v.dogruluk).toFixed(1)}`),
+        el("td", { class: "sayi" }, v.makro_f1.toFixed(3)),
+        ...v.duyarlilik.map((d) => el("td", { class: "sayi" }, `%${Math.round(100 * d)}`)))))));
+    // Oturum, gün ve kişi bazlı sonuçlar (eski raporlarda yalnızca "sonuc" var)
+    const bolumler = r.sonuclar ? SIRA(["oturum", "gun", "kisi"], r.sonuclar).map(([, v]) => v)
+      : [{ baslik: "", aciklama: r.degerlendirme, sonuc: r.sonuc }];
     const b = r.boyut || {};
     $("#rapor").replaceChildren(
-      el("p", { class: "not" }, `${r.tarih} · ${r.veri.oturum} oturum, ${r.veri.kisi} kişi, ${r.veri.pencere} pencere · ${r.degerlendirme}` +
+      el("p", { class: "not" }, `${r.tarih} · ${r.veri.oturum} oturum, ${r.veri.kisi} kişi` +
+        (r.veri.gun ? `, ${r.veri.gun} kişi-gün` : "") + `, ${r.veri.pencere} pencere` +
         (r.veri.sentetik ? " · SENTETİK VERİ İÇERİR" : "")),
-      el("div", { class: "tablo-kap" }, el("table", {},
-        el("thead", {}, el("tr", {}, ...["Yöntem", "Doğruluk", "Makro F1", "Dinlenme", "Sol", "Sağ", "Çift"].map((h, i) => el("th", { class: i ? "sayi" : "" }, h)))),
-        el("tbody", {}, ...satir))),
+      ...bolumler.flatMap((x) => [
+        x.baslik ? el("h3", {}, x.baslik) : null,
+        el("p", { class: "not" }, x.sonuc ? x.aciklama : `Yapılamadı: ${x.aciklama}`),
+        x.sonuc ? tablo(x.sonuc) : null].filter(Boolean)),
       el("p", { class: "not" }, `Cihaza aktarılan: ${r.model_bilgi}` + (b.cnn_parametre ? ` · CNN ${b.cnn_parametre} parametre, ` +
         `${(b.cnn_float_bayt / 1024).toFixed(1)} KB → int8 ${(b.cnn_int8_bayt / 1024).toFixed(1)} KB` : "") +
         (b.rf_bayt ? ` · RF ${(b.rf_bayt / 1024).toFixed(1)} KB` : "") + (r.aktarildi ? "" : " (aktarılmadı)")),
@@ -371,7 +381,7 @@ async function modelYenile() {
   } catch (_) { /* sonra */ }
 }
 $("#egit").addEventListener("click", async () => {
-  try { await api("/api/egit", { model: $("#egit-model").value }); bildir("Eğitim başladı (1-3 dk)"); modelYenile(); }
+  try { await api("/api/egit", { model: $("#egit-model").value }); bildir("Eğitim başladı (birkaç dakika sürer)"); modelYenile(); }
   catch (e) { bildir("Başlatılamadı: " + e.message); }
 });
 

@@ -136,6 +136,7 @@ input, select {
 .kart.sayi .deger { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 .tablo-kap { overflow-x: auto; }
+#rapor h3 { font-size: 14px; margin: 16px 0 0; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--cizgi); vertical-align: top; }
 th { color: var(--soluk); font-weight: 600; font-size: 13px; }
