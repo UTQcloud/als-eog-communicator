@@ -12,7 +12,6 @@ import tempfile
 import threading
 import time
 import unittest
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 GECICI = tempfile.mkdtemp(prefix="als_test_")
 os.environ["ALS_VERI"] = GECICI                      # gerçek veri/ klasörüne dokunulmasın
@@ -22,7 +21,6 @@ sys.path.insert(0, KLASOR)
 import paho.mqtt.client as mqtt  # noqa: E402
 
 import ayarlar  # noqa: E402
-import telegram_bot  # noqa: E402
 from mqtt_broker import MiniBroker, konu_eslesir  # noqa: E402
 from yz import veri as V  # noqa: E402
 
@@ -109,25 +107,11 @@ class SistemTesti(unittest.TestCase):
         from cihaz import CihazYoneticisi
         from veritabani import Veritabani
 
-        class SahteTelegram:
-            gonderilen, bulunan, son_hata, bot_adi = [], {}, None, None
-
-            def gonder(self, metin, mesaj_id=None):
-                self.gonderilen.append((metin, mesaj_id))
-                return 1
-
-            def onaylandi(self, *_):
-                pass
-
-            def ayarli(self):
-                return True
-
         os.makedirs(ayarlar.KAYIT_KLASORU, exist_ok=True)
         cls.ayar = uygulama.PanelAyarlari(ayarlar.AYAR_DOSYASI)
         cls.db = Veritabani(ayarlar.VERITABANI)
-        cls.tg = SahteTelegram()
-        cls.cihaz = CihazYoneticisi(cls.db, cls.tg, cls.ayar)
-        cls.web = uygulama.uygulama_olustur(cls.cihaz, cls.db, cls.tg, cls.ayar, uygulama.Egitici()).test_client()
+        cls.cihaz = CihazYoneticisi(cls.db, cls.ayar)
+        cls.web = uygulama.uygulama_olustur(cls.cihaz, cls.db, cls.ayar, uygulama.Egitici()).test_client()
         cls.dev, cls.komutlar, bagli = istemci(ayarlar.CIHAZ_ADI, ayarlar.CIHAZ_ADI, ayarlar.CIHAZ_ANAHTARI,
                                                ayarlar.MQTT_PORTU, will=(f"als/{ayarlar.CIHAZ_ADI}/baglanti", "0"))
         assert bagli.wait(3)
@@ -157,12 +141,11 @@ class SistemTesti(unittest.TestCase):
         self.yayin("baglanti", "1", True)
         self.yayin("durum", {"mod": "menu", "elektrot": True, "sic": 23.5, "nem": 40, "kal": {"gecerli": 1}}, True)
         self.assertTrue(bekle(lambda: self.web.get("/api/durum").get_json()["bagli"]))
-        # Hasta "Su istiyorum" seçti → kayıt, cihaza onay, Telegram
+        # Hasta "Su istiyorum" seçti → kayıt, cihaza onay
         self.yayin("mesaj", {"id": 4242, "tur": "cumle", "metin": "Su istiyorum"})
         self.assertTrue(self.komut_geldi("onay", id=4242))
         d = self.web.get("/api/durum").get_json()
         self.assertEqual(d["onaysiz"][0]["metin"], "Su istiyorum")
-        self.assertTrue(any("Su istiyorum" in m for m, _ in self.tg.gonderilen))
         # Aynı mesaj tekrar gelirse (onay kaybolduysa) ikinci kez kaydedilmez
         self.yayin("mesaj", {"id": 4242, "tur": "cumle", "metin": "Su istiyorum"})
         time.sleep(0.4)
@@ -177,7 +160,7 @@ class SistemTesti(unittest.TestCase):
     def test_2_acil_cagri_uyarisi(self):
         self.yayin("mesaj", {"id": 777, "tur": "acil", "metin": "ACİL ÇAĞRI"})
         self.assertTrue(bekle(lambda: any(u["tur"] == "acil" for u in self.web.get("/api/durum").get_json()["uyarilar"])))
-        self.assertTrue(any("ACİL" in m and mid is not None for m, mid in self.tg.gonderilen))
+        self.assertEqual(self.web.get("/api/durum").get_json()["onaysiz"][0]["tur"], "acil")
 
     def test_3_komut_ve_gecersiz_komut(self):
         self.assertEqual(self.web.post("/api/komut", json={"k": "bilinmeyen"}).status_code, 400)
@@ -213,15 +196,13 @@ class SistemTesti(unittest.TestCase):
         self.assertTrue(all(s[0] < 100 for s in cevap()))                   # eski örnekler tekrar gelmez
 
     def test_5_ayarlar(self):
-        r = self.web.post("/api/ayarlar", json={"telegram_token": "123456:ABCDEFGHIJKLMNOP", "sicaklik_ust": 27,
-                                                "telegram_sohbetler": ["111", " ", "222"]})
+        r = self.web.post("/api/ayarlar", json={"sicaklik_ust": 27, "aktif_kisi": "numan", "bilinmeyen": 1})
         self.assertEqual(r.status_code, 200)
         a = self.web.get("/api/ayarlar").get_json()
-        self.assertNotIn("ABCDEFGHIJ", a["telegram_token"])        # token panelde maskeli
-        self.assertEqual(a["telegram_sohbetler"], ["111", "222"])
-        self.assertEqual(self.ayar()["telegram_token"], "123456:ABCDEFGHIJKLMNOP")
-        self.web.post("/api/ayarlar", json={"telegram_token": a["telegram_token"]})   # maskeli hal geri gelirse
-        self.assertEqual(self.ayar()["telegram_token"], "123456:ABCDEFGHIJKLMNOP")
+        self.assertEqual(a["sicaklik_ust"], 27.0)
+        self.assertEqual(a["aktif_kisi"], "numan")
+        self.assertNotIn("bilinmeyen", a)                          # tanınmayan ayar kaydedilmez
+        self.assertEqual(self.web.post("/api/ayarlar", json={"acil_tekrar_sn": "abc"}).status_code, 400)
 
 
 class DosyaTutarliligi(unittest.TestCase):
@@ -265,125 +246,6 @@ class DosyaTutarliligi(unittest.TestCase):
         self.assertIn(f'"{ayarlar.CIHAZ_ADI}"', h)
         self.assertIn(f'"{ayarlar.CIHAZ_ANAHTARI}"', h)
         self.assertRegex(h, rf"KESIF_PORTU\s+{ayarlar.KESIF_PORTU}\b")
-
-
-class SahteTelegramApi:
-    """api.telegram.org yerine geçen küçük HTTP sunucusu: gerçek telegram_bot.py internetsiz denenir."""
-
-    def __init__(self):
-        self.istekler, self.guncellemeler, self.gecikme, self.no = [], [], 0.0, 0
-        ana = self
-
-        class Isleyici(BaseHTTPRequestHandler):
-            def do_POST(self):
-                _, bot, yontem = self.path.split("/")                   # /bot<token>/<yöntem>
-                veri = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-                kod, cevap = 200, {"ok": True, "result": True}
-                if bot != "bot123:DOGRU":
-                    kod, cevap = 401, {"ok": False, "error_code": 401, "description": "Unauthorized"}
-                elif yontem == "getMe":
-                    cevap["result"] = {"id": 1, "is_bot": True, "username": "als_test_bot"}
-                elif yontem == "getUpdates":
-                    bitis = time.time() + 0.5
-                    while True:
-                        g = [x for x in ana.guncellemeler if x["update_id"] >= veri.get("offset", 0)]
-                        if g or time.time() > bitis:
-                            break
-                        time.sleep(0.02)
-                    cevap["result"] = g
-                else:
-                    if yontem == "sendMessage":
-                        time.sleep(ana.gecikme)
-                        ana.no += 1
-                        cevap["result"] = {"message_id": ana.no}
-                    ana.istekler.append((yontem, veri))
-                govde = json.dumps(cevap).encode()
-                self.send_response(kod)
-                self.send_header("Content-Length", str(len(govde)))
-                self.end_headers()
-                self.wfile.write(govde)
-
-            def log_message(self, *_):
-                pass
-
-        self.http = ThreadingHTTPServer(("127.0.0.1", 0), Isleyici)
-        self.adres = f"http://127.0.0.1:{self.http.server_port}"
-        threading.Thread(target=self.http.serve_forever, daemon=True).start()
-
-    def guncelle(self, **g):
-        self.guncellemeler.append(dict(update_id=len(self.guncellemeler) + 100, **g))
-
-    def bul(self, yontem, kosul=lambda v: True):
-        return [v for y, v in list(self.istekler) if y == yontem and kosul(v)]
-
-
-class TelegramTesti(unittest.TestCase):
-    def setUp(self):
-        self.api = SahteTelegramApi()
-        self.eski = telegram_bot.API, telegram_bot.AG_BEKLEME
-        telegram_bot.API, telegram_bot.AG_BEKLEME = self.api.adres, 0.3
-        self.ayar = {"telegram_token": "123:DOGRU", "telegram_sohbetler": ["555"]}
-        self.geliyorlar, self.bagli = [], True
-
-        def geliyorum(mid, kim):
-            self.geliyorlar.append((mid, kim))
-            self.bot.onaylandi(mid, kim)                                # CihazYoneticisi.geliyorum da böyle yapar
-            return True
-        self.bot = telegram_bot.TelegramBot(lambda: dict(self.ayar), geliyorum, lambda: self.bagli)
-
-    def tearDown(self):
-        self.ayar["telegram_token"] = ""                                # dinleyici iş parçacığı boşta beklesin
-        telegram_bot.API, telegram_bot.AG_BEKLEME = self.eski
-
-    def dugme(self, sohbet, veri):
-        self.api.guncelle(callback_query={"id": "q" + veri + sohbet, "from": {"first_name": "Ayşe"}, "data": veri,
-                                          "message": {"message_id": 1, "chat": {"id": int(sohbet)}}})
-
-    def test_yanlis_ve_dogru_token(self):
-        self.assertTrue(bekle(lambda: self.bot.bot_adi == "als_test_bot"))
-        self.ayar["telegram_token"] = "123:YANLIS"
-        self.assertTrue(bekle(lambda: self.bot.son_hata == "Token yanlış" and self.bot.bot_adi is None))
-        self.assertEqual(self.bot.test_gonder("deneme"), 0)
-
-    def test_start_yazan_listelenir(self):
-        self.api.guncelle(message={"chat": {"id": 777, "first_name": "Numan"}, "text": "/start"})
-        self.assertTrue(bekle(lambda: self.bot.bulunan.get("777") == "Numan"))
-        self.assertTrue(bekle(lambda: self.api.bul("sendMessage", lambda v: v["chat_id"] == "777" and "777" in v["text"])))
-
-    def test_bildirim_ve_geliyorum_dugmesi(self):
-        self.bot.gonder("🗣 Su istiyorum", mesaj_id=7)
-        self.assertTrue(bekle(lambda: self.api.bul("sendMessage")))
-        v = self.api.bul("sendMessage")[0]
-        self.assertEqual((v["chat_id"], v["reply_markup"]["inline_keyboard"][0][0]["callback_data"]), ("555", "g:7"))
-        self.dugme("999", "g:7")                                        # listede olmayan biri
-        self.assertTrue(bekle(lambda: self.api.bul("answerCallbackQuery", lambda v: v["text"] == "Yetkiniz yok")))
-        self.assertEqual(self.geliyorlar, [])
-        self.dugme("555", "g:7")
-        self.assertTrue(bekle(lambda: self.api.bul("answerCallbackQuery", lambda v: v["text"] == "Hastaya iletildi")))
-        self.assertEqual(self.geliyorlar, [(7, "Ayşe")])
-        self.assertTrue(bekle(lambda: self.api.bul("editMessageText", lambda v: "Ayşe geliyor" in v["text"])))
-        self.bagli = False                                              # cihaz kapalıyken "iletildi" denmemeli
-        self.dugme("555", "g:8")
-        self.assertTrue(bekle(lambda: self.api.bul("answerCallbackQuery", lambda v: "bağlı değil" in v["text"])))
-
-    def test_yavas_telegram_cagirani_bekletmez(self):
-        self.api.gecikme = 1.0
-        t = time.time()
-        self.bot.gonder("bir", mesaj_id=1)
-        self.bot.gonder("iki", mesaj_id=2)
-        self.assertLess(time.time() - t, 0.2)
-        self.bot.onaylandi(2, "Ayşe")                                   # sırada beklerken yanıtlandı: artık gönderilmez
-        self.assertTrue(bekle(lambda: self.api.bul("sendMessage")))
-        time.sleep(1.3)
-        self.assertEqual([v["text"] for v in self.api.bul("sendMessage")], ["bir"])
-
-    def test_internet_kesikse_yeniden_dener(self):
-        telegram_bot.API = f"http://127.0.0.1:{bos_port()}"             # kimse dinlemiyor = internet yok
-        self.bot.gonder("önemli", mesaj_id=3)
-        self.assertTrue(bekle(lambda: self.bot.gonderme_hatasi is not None))
-        telegram_bot.API = self.api.adres
-        self.assertTrue(bekle(lambda: self.api.bul("sendMessage", lambda v: v["text"] == "önemli")))
-        self.assertTrue(bekle(lambda: self.bot.gonderme_hatasi is None))
 
 
 def tearDownModule():

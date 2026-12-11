@@ -201,21 +201,15 @@
   <section id="sekme-ayarlar" class="sekme">
     <div class="izgara iki">
       <div class="kart">
-        <h2>Telegram bildirimleri <span class="not">(isteğe bağlı; asıl bildirim Blynk ile)</span></h2>
-        <ol class="not">
-          <li>Telegram'da <b>@BotFather</b>'a <code>/newbot</code> yazıp bot oluştur, verilen token'ı buraya yapıştır, Kaydet'e bas.</li>
-          <li>Altta botun adı görünür. Bakıcının telefonundan o bota girip <b>Başlat</b>'a bas (<code>/start</code>).</li>
-          <li>Birkaç saniye içinde aşağıda "Ekle" düğmesi çıkar; bas, sonra test mesajı gönder.</li>
-        </ol>
-        <label class="blok">Bot token <input id="tg-token" type="text" placeholder="123456:ABC..." autocomplete="off"></label>
-        <div id="tg-durum" class="not"></div>
-        <label class="blok">Bildirim gidecek sohbetler (virgülle) <input id="tg-sohbetler" type="text" placeholder="123456789"></label>
-        <div id="tg-bulunan" class="not"></div>
-        <div class="satir">
-          <button id="tg-kaydet" class="btn">Kaydet</button>
-          <button id="tg-test" class="btn hayalet">Test mesajı gönder</button>
-          <span id="tg-sonuc" class="not"></span>
+        <div class="kart-bas">
+          <h2>Telefon bildirimleri (Blynk)</h2>
+          <a href="#rehber-blynk" class="not" data-git="rehber-blynk">Kurulum →</a>
         </div>
+        <div id="blynk-durum" class="sonuc-serit" style="margin-top:0">Cihaz bekleniyor…</div>
+        <p class="not">Hastanın mesajları ve acil çağrılar telefondaki <b>Blynk IoT</b> uygulamasına cihazın kendisinden gider;
+          bilgisayar kapalıyken de çalışır. Bakıcı uygulamadaki <b>Geliyorum</b> düğmesine basınca cihaz "Bakıcınız geliyor" der.
+          Token ve şablon kimliği <code>cihaz\include\gizli.h</code>'ta.</p>
+        <p class="not">Ücretsiz planda günde 100 olay: sıradan mesajlar 90'da kesilir, kalanı acile ayrılır.</p>
       </div>
       <div class="kart">
         <h2>Uyarı eşikleri</h2>

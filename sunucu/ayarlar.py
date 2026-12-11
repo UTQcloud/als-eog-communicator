@@ -24,13 +24,11 @@ VERI_KLASORU = os.environ.get("ALS_VERI", os.path.join(KLASOR, "veri"))
 KAYIT_KLASORU = os.path.join(VERI_KLASORU, "kayitlar")
 MODEL_KLASORU = os.path.join(VERI_KLASORU, "model")
 VERITABANI = os.path.join(VERI_KLASORU, "als.db")
-AYAR_DOSYASI = os.path.join(VERI_KLASORU, "ayarlar.json")      # Telegram, uyarı eşikleri (panelden)
+AYAR_DOSYASI = os.path.join(VERI_KLASORU, "ayarlar.json")      # uyarı eşikleri, denek adı (panelden)
 MODEL_H = os.environ.get("ALS_MODEL_H") or os.path.normpath(os.path.join(KLASOR, "..", "cihaz", "include", "model.h"))
 
 # --- Uyarılar (panelden de değiştirilebilir) ---
 VARSAYILAN_PANEL_AYARLARI = {
-    "telegram_token": "",
-    "telegram_sohbetler": [],        # bildirim gidecek sohbet kimlikleri
     "sicaklik_alt": 18.0,            # oda bu aralığın dışına çıkarsa bakıcı uyarılır
     "sicaklik_ust": 28.0,
     "cevrimdisi_uyari_sn": 60,       # cihaz bu kadar süre bağlanmazsa uyarı

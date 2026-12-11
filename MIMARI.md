@@ -148,7 +148,7 @@ değişince yazılır), 1 kullanıcı. Bildirim sıklığı Blynk Console'da "1 
 
 ### Neden Blynk
 Derste işlendi (5. ve 7. hafta), hocanın örnek projesi de bildirimi Blynk ile yapıyor; cihaz doğrudan bağlandığı için bilgisayar
-gerekmez. Arduino Cloud'un ücretsiz planında telefona bildirim (Trigger) yok. Telegram kodu sunucuda duruyor, isteğe bağlı.
+gerekmez. Arduino Cloud'un ücretsiz planında telefona bildirim (Trigger) yok. Telegram kodu 2026-12-11'de tamamen kaldırıldı.
 
 ## 6. Yerel sunucu (bilgisayar)
 
@@ -161,7 +161,6 @@ gerekmez. Arduino Cloud'un ücretsiz planında telefona bildirim (Trigger) yok. 
 | `egit.py` | Kural, Random Forest, 1D-CNN eğitir; oturum, gün ve kişi bazlı test; `model.h` ve `veri\model\rapor.md` üretir |
 | `ei_aktar.py` | Kayıtları Edge Impulse CSV'sine çevirir (`veri\edge_impulse\training`, `testing`) |
 | `yz/` | Sinyal işleme, veri okuma, sentetik veri, C modelin Python eşi |
-| `telegram_bot.py` | Eski bildirim yolu (token girilmezse kapalı) |
 | `cihaz_simulatoru.py` | Kart olmadan paneli denemek için sahte cihaz (`simulator.bat`) |
 | `testler/` | 28 otomatik test (C ↔ Python eşitliği dahil) |
 

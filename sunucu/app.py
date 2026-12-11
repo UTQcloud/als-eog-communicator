@@ -4,7 +4,6 @@
 Aynı anda çalışanlar:
     MQTT aracısı (1883)  ← cihaz ve panel buradan haberleşir (mqtt_broker.py)
     UDP keşif (5002)     ← cihaz sunucuyu kendisi bulur (kesif.py)
-    Telegram dinleyici   ← bakıcının "Geliyorum" düğmesi (telegram_bot.py)
     Web paneli (5050)    ← bu dosya
 """
 import json
@@ -21,7 +20,6 @@ import ayarlar
 import kesif
 from cihaz import CihazYoneticisi
 from mqtt_broker import MiniBroker
-from telegram_bot import TelegramBot
 from veritabani import Veritabani
 
 log = logging.getLogger("als")
@@ -30,7 +28,7 @@ KOMUTLAR = {"kalibrasyon", "veri", "iptal", "duraklat", "devam", "menu", "sinifl
 
 
 class PanelAyarlari:
-    """veri/ayarlar.json: Telegram ve uyarı eşikleri (panelden değiştirilir)."""
+    """veri/ayarlar.json: uyarı eşikleri ve denek adı (panelden değiştirilir)."""
 
     def __init__(self, yol):
         self.yol = yol
@@ -94,7 +92,7 @@ def model_raporu():
     return r
 
 
-def uygulama_olustur(cihaz, db, tg, panel_ayar, egitici):
+def uygulama_olustur(cihaz, db, panel_ayar, egitici):
     app = Flask(__name__)
     app.json.ensure_ascii = False
 
@@ -106,7 +104,6 @@ def uygulama_olustur(cihaz, db, tg, panel_ayar, egitici):
     def durum():
         o = cihaz.ozet()
         o["onaysiz"] = db.onaysiz_mesajlar()[:10]
-        o["telegram"] = dict(ayarli=tg.ayarli(), hata=tg.son_hata)
         return jsonify(o)
 
     @app.get("/api/sinyal")
@@ -156,28 +153,17 @@ def uygulama_olustur(cihaz, db, tg, panel_ayar, egitici):
     @app.get("/api/ayarlar")
     def ayar_oku():
         a = panel_ayar()
-        t = a.get("telegram_token", "")
-        a["telegram_token"] = (t[:6] + "…" + t[-4:]) if len(t) > 12 else ("" if not t else "…")
-        a["telegram_bulunan"] = tg.bulunan
-        a["telegram_bot"], a["telegram_hata"] = tg.bot_adi, tg.son_hata
         a["cihaz"] = dict(ad=ayarlar.CIHAZ_ADI, mqtt_portu=ayarlar.MQTT_PORTU, kesif_portu=ayarlar.KESIF_PORTU)
         return jsonify(a)
 
     @app.post("/api/ayarlar")
     def ayar_yaz():
         yeni = request.get_json(silent=True) or {}
-        if "…" in str(yeni.get("telegram_token", "")):
-            yeni.pop("telegram_token")              # maskeli hali geri geldi: değiştirilmedi
         try:
             panel_ayar.guncelle(yeni)
         except (TypeError, ValueError) as e:
             return jsonify(ok=False, hata=str(e)), 400
         return jsonify(ok=True)
-
-    @app.post("/api/telegram/test")
-    def telegram_test():
-        adet = tg.test_gonder("✅ ALS paneli test mesajı: bildirimler bu sohbete gelecek.")
-        return jsonify(ok=adet > 0, adet=adet, hata=tg.son_hata)
 
     @app.get("/api/model")
     def model():
@@ -244,11 +230,8 @@ def main():
     kesif.baslat()
     panel_ayar = PanelAyarlari(ayarlar.AYAR_DOSYASI)
     db = Veritabani(ayarlar.VERITABANI)
-    cihaz = None
-    tg = TelegramBot(panel_ayar, lambda mid, kim: cihaz.geliyorum(mid, kim) if cihaz else False,
-                     lambda: bool(cihaz) and cihaz.bagli_mi())
-    cihaz = CihazYoneticisi(db, tg, panel_ayar)
-    app = uygulama_olustur(cihaz, db, tg, panel_ayar, Egitici())
+    cihaz = CihazYoneticisi(db, panel_ayar)
+    app = uygulama_olustur(cihaz, db, panel_ayar, Egitici())
 
     print("\n=== ALS göz iletişim sunucusu ===")
     print(f"Panel: http://localhost:{ayarlar.HTTP_PORTU}")

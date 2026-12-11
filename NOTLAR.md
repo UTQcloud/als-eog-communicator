@@ -7,7 +7,7 @@ Mimari, dosyalar ve kararların nedenleri. Yapılacak işler README.md'de.
 Elektrotlar → AD8232 → ESP32 (1 kHz ADC → 20 ms ort. → 100 Hz) → olay tespiti → sınıflandırıcı (kural / RF / 1D-CNN)
    → OLED döner menü (sola/sağa bakış = gez, çift kırpma = seç) + DFPlayer ses
    → Blynk (cihazdan doğrudan, SSL) → bakıcının telefonu: bildirim, pano, "Geliyorum" → cihaza geri döner
-   → MQTT (dahili broker, sunucu) → bakıcı paneli (Flask) + SQLite (+ isteğe bağlı Telegram)
+   → MQTT (dahili broker, sunucu) → bakıcı paneli (Flask) + SQLite (telefona bildirim: cihazdan Blynk)
 ```
 - 4 sınıf: dinlenme (doğal tek kırpma dahil), sol, sağ, çift kırpma. Yukarı/aşağı bakış yok. Tek AD8232 (kullanıcı 2 tanesini pahalı buldu).
 - Elektrot: 1 LA(IN+) sağ göz dış köşesi, 2 RA(IN−) sol kaş üstü (çapraz), 3 RL alın ortası. Ters takma sorun değil
@@ -31,7 +31,7 @@ Elektrotlar → AD8232 → ESP32 (1 kHz ADC → 20 ms ort. → 100 Hz) → olay 
   `--aktarma` kullan ya da `ALS_MODEL_H` ile başka dosyaya yazdır. Modelli derleme: RAM %26,3, Flash %28,6.
 - `sunucu/`: `app.py` (Flask+waitress 5050, PanelAyarlari, Egitici alt süreci), `mqtt_broker.py` (kendi MQTT 3.1.1 aracısı, 1883,
   kullanıcı/şifre, retained, will), `cihaz.py` (paho istemcisi: durum/olay/mesaj/ham/oturum, CSV kayıt, uyarı bekçisi),
-  `telegram_bot.py` (urllib, long polling, inline "Geliyorum"), `kesif.py` (UDP 5002 "ALS_KIM"/"ALS_SUNUCU 1883"),
+  `kesif.py` (UDP 5002 "ALS_KIM"/"ALS_SUNUCU 1883"),
   `egit.py` (oturum bazlı GroupKFold + gün ve kişi bazlı "birini dışarıda bırak"; eğitim penceresi oturumun kendi
   kalibrasyonuyla, test penceresi aynı gün kalibrasyon kaydıyla; kural vs RF vs CNN float vs CNN int8; gün bazlı makro F1
   ile seçim, gün bazlı yoksa oturum bazlı; rapor.json/md/png, `--rapor` ile başka klasöre),
@@ -81,7 +81,7 @@ Elektrotlar → AD8232 → ESP32 (1 kHz ADC → 20 ms ort. → 100 Hz) → olay 
   Blynk açıkken sıradan mesaja 1 dk tanınır (`b.sinir` 20), bulut.cpp 1 dk'dan eski mesajı göndermez. Yönergeli oturumda
   Blynk'e bağlanma denenmez (SSL el sıkışması ağ görevini tutar). Ağ görevi yığını Blynk açıkken 16 KB.
   gizli.h'ta `BLYNK_AUTH_TOKEN` yoksa `BULUT_VAR` 0: kod Blynk'siz derlenir (eski gizli.h'lar bozulmaz). Bayrak adı
-  `BLYNK_` önekli değil, kütüphanenin adlarıyla çakışmasın. Telegram kodu sunucuda duruyor, token girilmezse kapalı.
+  `BLYNK_` önekli değil, kütüphanenin adlarıyla çakışmasın. Telegram kodu 2026-12-11'de tamamen kaldırıldı (kullanılmayacak).
 - MQTT için ayrı Mosquitto kurulmasın diye sunucuyla gelen küçük broker; `DAHILI_BROKER=False` ile harici kullanılabilir.
 - Veri Wi-Fi ile toplanır: elektrot takılıyken prize bağlı bilgisayara USB bağlantısı güvenlik riski.
 - Doğal kırpmadan hemen sonra yapılan hareket kırpmanın penceresinde kayboluyordu (~%30 deneme kaybı) → `tespitciIkinciOlay`.

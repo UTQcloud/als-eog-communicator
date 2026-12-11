@@ -705,7 +705,7 @@ static void komutIsle(const char* json) {
   const char* k = d["k"] | "";
   if (strcmp(k, "onay") != 0) Serial.printf("Komut: %s\n", k);
   if (!strcmp(k, "onay")) mesajOnay(d["id"] | -1);
-  else if (!strcmp(k, "geliyor")) {             // panelden, Telegram'dan ya da Blynk'ten
+  else if (!strcmp(k, "geliyor")) {             // panelden ya da Blynk'ten
     alarmSustur();
     arayuzBakiciGeliyor(d["kim"] | "");
     bulutGeliyor();

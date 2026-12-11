@@ -5,7 +5,7 @@ Cihazdan gelenler (als/als1/...):
     durum     5 sn'de bir: elektrot, Wi-Fi, kalibrasyon, model ... (sıcaklık/nem DHT11 takılıysa)
     ekran     hasta ekranının özeti (panelde ayna)
     olay      tanınan her göz hareketi (sınıf, güven, yok sayıldıysa sebebi)
-    mesaj     hastanın seçtiği / yazdığı mesaj → kaydedilir, cihaza "onay" döner, Telegram'a gider
+    mesaj     hastanın seçtiği / yazdığı mesaj → kaydedilir, cihaza "onay" döner (telefona Blynk ile cihaz kendisi gönderir)
     ham       0.2 sn'lik ham sinyal paketleri (canlı grafik ve eğitim verisi)
     oturum    kalibrasyon / veri toplama başladı-bitti
 Cihaza giden: als/als1/komut  {"k": "...", ...}
@@ -26,9 +26,6 @@ import ayarlar
 from yz.sentetik import KARAKTER_ETIKET
 
 log = logging.getLogger("als.cihaz")
-
-TUR_ADI = {"evet": "EVET", "hayir": "HAYIR", "cumle": "Cümle", "yazi": "Yazılı mesaj", "acil": "ACİL ÇAĞRI",
-           "acil_iptal": "Acil çağrı iptal"}
 
 
 def dosya_adi(metin):
@@ -79,8 +76,8 @@ class _KayitYazici:
 
 
 class CihazYoneticisi:
-    def __init__(self, db, telegram, panel_ayar):
-        self.db, self.tg, self.panel_ayar = db, telegram, panel_ayar
+    def __init__(self, db, panel_ayar):
+        self.db, self.panel_ayar = db, panel_ayar
         self.kilit = threading.RLock()
         self.baglanti = None                  # cihazın son "baglanti" yayını
         self.son_gorulme = 0.0
@@ -166,20 +163,13 @@ class CihazYoneticisi:
             return
         tur = v.get("tur", "cumle")
         log.info("HASTA MESAJI [%s] %s", tur, v.get("metin"))
-        saat = time.strftime("%H:%M")
         if tur == "acil":
-            self.uyari("acil", "🚨 ACİL ÇAĞRI! Hasta acil yardım istiyor.", mesaj_id=mid)
+            self.uyari("acil", "🚨 ACİL ÇAĞRI! Hasta acil yardım istiyor.")
             self.acil_bildirim[mid] = (time.time(), 1)
         elif tur == "acil_iptal":
-            self.tg.gonder(f"ℹ️ Acil çağrı hasta tarafından iptal edildi ({saat})")
             for m in self.db.onaysiz_mesajlar():
                 if m["tur"] == "acil":
                     self.db.mesaj_onayla(m["id"], "iptal (hasta)")
-        else:
-            ek = ""
-            if tur == "yazi" and v.get("sure") and v.get("harf"):
-                ek = f"\n({v['harf']} harf, {v['harf'] / (v['sure'] / 60000):.1f} harf/dk)"
-            self.tg.gonder(f"🗣 {TUR_ADI.get(tur, tur)}: {v.get('metin')}  ({saat}){ek}", mesaj_id=mid)
 
     def _ham(self, v):
         n0, e, g, y, lo = v.get("n", 0), v.get("e", []), v.get("g", []), v.get("y", ""), v.get("l", 0)
@@ -219,7 +209,7 @@ class CihazYoneticisi:
 
     # ------------------------------------------------------------ panel işlemleri
     def geliyorum(self, mesaj_id, kim):
-        """Bakıcı 'geliyorum' dedi (panelden ya da Telegram'dan)."""
+        """Bakıcı panelden 'geliyorum' dedi (Blynk'teki düğme doğrudan cihaza gider)."""
         m = self.db.mesaj(mesaj_id)
         if not m or m["onay_zaman"]:
             return False
@@ -227,10 +217,7 @@ class CihazYoneticisi:
             if o["id"] <= mesaj_id:
                 self.db.mesaj_onayla(o["id"], kim)
                 self.acil_bildirim.pop(o["id"], None)
-                if o["id"] != mesaj_id:
-                    self.tg.onaylandi(o["id"], kim)
         self.komut(k="geliyor", kim=kim[:16])
-        self.tg.onaylandi(mesaj_id, kim)
         log.info("Bakici geliyor: %s (mesaj %d)", kim, mesaj_id)
         return True
 
@@ -275,11 +262,10 @@ class CihazYoneticisi:
                     oturum=ob, serbest=serbest, son_oturum=self.son_oturum, uyarilar=list(self.son_uyarilar))
 
     # ------------------------------------------------------------ uyarılar
-    def uyari(self, tur, metin, mesaj_id=None):
+    def uyari(self, tur, metin):
         self.db.uyari_ekle(tur, metin)
         self.son_uyarilar.appendleft(dict(zaman=time.strftime("%H:%M:%S"), tur=tur, metin=metin))
         log.warning("UYARI: %s", metin)
-        self.tg.gonder(metin, mesaj_id=mesaj_id)
 
     def _bayrak(self, ad, durum, acik_metin, kapali_metin=None):
         """Bir koşul ilk kez oluşunca (ve isteğe bağlı düzelince) bir kez uyar."""
@@ -326,6 +312,6 @@ class CihazYoneticisi:
                         self.acil_bildirim.pop(mid, None)
                     elif simdi - son > a["acil_tekrar_sn"]:
                         self.acil_bildirim[mid] = (simdi, adet + 1)
-                        self.uyari("acil", f"🚨 ACİL ÇAĞRI hâlâ yanıtlanmadı ({adet + 1}. hatırlatma)", mesaj_id=mid)
+                        self.uyari("acil", f"🚨 ACİL ÇAĞRI hâlâ yanıtlanmadı ({adet + 1}. hatırlatma)")
             except Exception:
                 log.exception("Bekci hatasi")

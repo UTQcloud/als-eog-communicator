@@ -21,7 +21,7 @@ Göz hareketiyle (EOG) iletişim: **sola/sağa bakış** menüde gezer, **çift 
 | Sunucu, panel, kayıt, eğitim hattı | Çalışıyor, 28 otomatik test geçiyor; oturum, gün ve kişi bazlı test var |
 | Bakıcı bildirimi: Blynk | Kod hazır (`cihaz/src/bulut.cpp`), Blynk Console'da şablon, olaylar, pano ve "ALS Cihaz 1" kurulu (Numan'ın hesabı). Karta yüklendi, 11 Aralık'ta `blynk:bagli`. **Telefona bildirim henüz denenmedi** |
 | Edge Impulse | Veri aktarma (`sunucu/ei_aktar.py`) ve cihazdaki `MODEL_TURU 3` hazır; Studio'da proje açılmadı (bkz. 9. iş) |
-| Telegram (eski yol, isteğe bağlı) | Sunucu kodu hazır, sahte sunucuyla denendi; gerçek botla denenmedi |
+| Telegram | Kaldırıldı (2026-12-11): bildirimler yalnızca Blynk ile |
 
 **%96 iyimser bir sayıdır:** 1 kişi, 1 gün, 103 pencere; ayrıca test oturumu kendi etiketlerinden hesaplanan kalibrasyonla
 normalleştiriliyordu (eğitim hattı artık aynı günün kalibrasyon kaydını kullanıyor; bu kayıtlarla yeniden eğitilince daha
@@ -39,7 +39,7 @@ gerçekçi sayı çıkar). Canlı kullanımda hareketlerin yaklaşık dörtte bi
    ağda olmalı; kart sunucuyu kendisi bulur.
 6. SD kart yeniden hazırlanacaksa `sd_kart\mp3` **klasörünü** FAT32 kartın köküne kopyala.
 
-Depoda olmayanlar: Wi-Fi bilgisi ve Blynk token'ı (`gizli.h`), Telegram token'ı, EOG kayıtları (`sunucu\veri`), öneri belgesi. Utkuhan'ın kayıtlarıyla
+Depoda olmayanlar: Wi-Fi bilgisi ve Blynk token'ı (`gizli.h`), EOG kayıtları (`sunucu\veri`), öneri belgesi. Utkuhan'ın kayıtlarıyla
 birlikte eğitmek için `sunucu\veri\kayitlar` klasörünü ondan al ve aynı yere koy.
 
 ## Kalan işler (sırayla)

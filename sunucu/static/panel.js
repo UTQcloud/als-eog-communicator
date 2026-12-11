@@ -207,9 +207,17 @@ function durumCiz(o) {
   $("#uyarilar").replaceChildren(...(o.uyarilar || []).map((u) => el("li", {},
     el("span", { class: "zaman" }, u.zaman.slice(0, 5)), el("span", { class: "metin" }, u.metin))));
   if (!(o.uyarilar || []).length) $("#uyarilar").replaceChildren(el("li", { class: "bos-durum" }, "Uyarı yok."));
-  // Telefona bildirim yolu yoksa hatırlat (Blynk cihazda, Telegram sunucuda; biri yeterli)
-  if (o.bagli && !(d.blynk > 0) && !o.telegram?.ayarli) $("#uyarilar").append(el("li", {}, el("span", { class: "not" },
-    "Telefona bildirim gitmiyor: Blynk bağlı değil, Telegram ayarlı değil (Rehber → 6).")));
+  // Telefona bildirim yolu yoksa hatırlat
+  if (o.bagli && d.blynk != null && d.blynk <= 0) $("#uyarilar").append(el("li", {}, el("span", { class: "not" },
+    d.blynk === 0 ? "Blynk bağlanamadı: bildirimler telefona gitmiyor (internet?)." :
+      "Blynk kapalı (gizli.h'ta token yok): bildirimler telefona gitmiyor (Rehber → 6).")));
+  // Ayarlar sekmesindeki Blynk kutusu
+  const bd = $("#blynk-durum");
+  const bdurum = !o.bagli ? ["", "Cihaz bağlı değil: Blynk durumu bilinmiyor."] : d.blynk > 0 ? ["iyi", "✓ Blynk bağlı: bildirimler telefona gidiyor."]
+    : d.blynk === 0 ? ["kotu", "✗ Blynk bağlanamadı: cihazın internet bağlantısını kontrol et."]
+    : ["kotu", "✗ Blynk kapalı: gizli.h'a token yazılıp kart yeniden yüklenmeli."];
+  bd.className = "sonuc-serit " + bdurum[0];
+  bd.textContent = bdurum[1];
 
   oturumCiz(o);
 }
@@ -503,43 +511,14 @@ $("#ei-hazirla").addEventListener("click", async () => {
 });
 
 // ------------------------------------------------------------ ayarlar
-// Botun durumu ve bota yazanlar. Ayarlar açıkken kendiliğinden yenilenir; kullanıcının yazdığı kutulara dokunmaz,
-// düğmeler tam basılırken değişmesin diye yalnızca bir şey değiştiyse yeniden çizilir.
-let tgSon = "";
-function telegramCiz(a) {
-  const ekli = (a.telegram_sohbetler || []).map(String);
-  const yeni = Object.entries(a.telegram_bulunan || {}).filter(([id]) => !ekli.includes(id));
-  const anahtar = JSON.stringify([!!a.telegram_token, a.telegram_bot, a.telegram_hata, ekli, yeni]);
-  if (anahtar === tgSon) return;
-  tgSon = anahtar;
-  const hata = a.telegram_hata ? ` Hata: ${a.telegram_hata}` : "";
-  $("#tg-durum").replaceChildren(...(!a.telegram_token ? ["Token girilmedi."] : !a.telegram_bot
-    ? [hata ? `Bota ulaşılamadı.${hata}` : "Bot kontrol ediliyor…"]
-    : ["Bot bulundu: ", el("a", { href: `https://t.me/${a.telegram_bot}`, target: "_blank", rel: "noopener" }, `@${a.telegram_bot}`), hata]));
-  $("#tg-bulunan").replaceChildren(
-    yeni.length ? "Bota yazanlar: " : ekli.length ? `${ekli.length} sohbete bildirim gidiyor.` : "Bota henüz kimse yazmadı.",
-    ...yeni.map(([id, ad]) => el("button", { class: "btn kucuk", onclick: async () => {
-      await api("/api/ayarlar", { telegram_sohbetler: [...ekli, id] });
-      $("#tg-sohbetler").value = [...ekli, id].join(", ");
-      bildir(`${ad} eklendi`);
-      telegramYenile();
-    } }, `Ekle: ${ad} (${id})`)));
-}
-async function telegramYenile() {
-  if (aktifSekme !== "ayarlar" || document.hidden) return;
-  try { telegramCiz(await api("/api/ayarlar")); } catch (_) { /* sonraki turda */ }
-}
 async function ayarlarYukle() {
   const a = await api("/api/ayarlar");
   $("#kisi").value = a.aktif_kisi || "";
-  $("#tg-token").value = a.telegram_token || "";
-  $("#tg-sohbetler").value = (a.telegram_sohbetler || []).join(", ");
   $("#a-sic-alt").value = a.sicaklik_alt;
   $("#a-sic-ust").value = a.sicaklik_ust;
   $("#a-cevrim").value = a.cevrimdisi_uyari_sn;
   $("#a-elektrot").value = a.elektrot_uyari_sn;
   $("#a-acil").value = a.acil_tekrar_sn;
-  telegramCiz(a);
   $("#sistem-bilgi").replaceChildren(
     el("dt", {}, "Cihaz adı"), el("dd", {}, a.cihaz.ad),
     el("dt", {}, "MQTT / keşif"), el("dd", {}, `${a.cihaz.mqtt_portu} / UDP ${a.cihaz.kesif_portu}`),
@@ -547,16 +526,6 @@ async function ayarlarYukle() {
     el("dt", {}, "Bakıcı adı"), el("dd", {}, el("input", { id: "bakici", value: bakiciAdi(), maxlength: 16,
       onchange: (ev) => { localStorage.setItem("bakici", ev.target.value || "Bakıcı"); bildir("Kaydedildi"); } })));
 }
-$("#tg-kaydet").addEventListener("click", async () => {
-  await api("/api/ayarlar", { telegram_token: $("#tg-token").value.trim(),
-    telegram_sohbetler: $("#tg-sohbetler").value.split(",").map((s) => s.trim()).filter(Boolean) });
-  bildir("Telegram ayarları kaydedildi");
-  ayarlarYukle();
-});
-$("#tg-test").addEventListener("click", async () => {
-  const r = await api("/api/telegram/test", {});
-  $("#tg-sonuc").textContent = r.ok ? `${r.adet} sohbete gönderildi` : `Gönderilemedi: ${r.hata || "sohbet ekli değil"}`;
-});
 $("#esik-kaydet").addEventListener("click", async () => {
   try {
     await api("/api/ayarlar", { sicaklik_alt: +$("#a-sic-alt").value, sicaklik_ust: +$("#a-sic-ust").value,
@@ -573,6 +542,5 @@ durumYenile();
 setInterval(durumYenile, 1000);
 setInterval(sinyalYenile, 250);
 setInterval(() => { if (aktifSekme === "mesajlar") mesajlarYenile(); }, 5000);
-setInterval(telegramYenile, 3000);
 setInterval(() => { if (aktifSekme === "veri") { kayitlarYenile(); modelYenile(); } }, 3000);
 window.addEventListener("resize", grafikleriCiz);

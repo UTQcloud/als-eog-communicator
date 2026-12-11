@@ -376,11 +376,6 @@ Seri monitör gerekiyorsa dizüstü bilgisayarın şarj kablosunu çıkar (bilgi
   <li><code>als\sunucu\baslat.bat</code> → tarayıcıda <code>http://localhost:5050</code>. Aynı ağdaki telefondan da açılır
     (pencerede yazan <code>http://192.168.x.x:5050</code> adresi).</li>
   <li>Windows "Güvenlik Duvarı Python'u engelledi" derse <b>Özel ağlar</b>'a izin ver. Cihaz sunucuyu bulamıyorsa ilk bakılacak yer burası.</li>
-  <li>Telegram (isteğe bağlı, eski yol; bakıcı bildirimleri artık Blynk'ten gidiyor, bkz. <a href="#blynk">6.4</a>):
-    @BotFather'a <code>/newbot</code> yazıp bot oluştur, verilen token'ı panel → Ayarlar'a yapıştır, Kaydet'e bas; altta
-    "Bot bulundu: @..." yazmalı. Bakıcının telefonundan o bota girip <b>Başlat</b>'a bas, panelde çıkan "Ekle"ye, sonra
-    "Test mesajı gönder"e bas. Token şifre gibidir, kimseyle paylaşma; <code>sunucu\veri\ayarlar.json</code>'da durur, klasörü
-    birine verirken bu dosyayı çıkar. Telegram bildirimi için sunucunun açık ve internete bağlı olması gerekir.</li>
 </ol>
 <h3>6.2 Ses kartı</h3>
 <p><code>als\sd_kart\mp3</code> klasörünü FAT32 biçimli microSD kartın <b>köküne</b> kopyala (kartta <code>/mp3/0001.mp3 … 0027.mp3</code>).
@@ -533,8 +528,6 @@ Sentetik veri sadece denemek içindir; cihaza yüklenecek model gerçek kayıtla
 "//" kalmış; <code>blynk:yok</code> ise token ya da internet sorunlu (seri monitörde Blynk'in bağlantı satırlarına bak). Olay kodları
 şablondakiyle aynı mı, olayda bildirim açık mı, telefonda Blynk uygulamasına bildirim izni verildi mi? 24 saatte 90 sıradan
 bildirim olduysa seri monitör söyler (acil bildirimleri yine gider)</td></tr>
-<tr><td>Telegram gelmiyor</td><td>Panel → Ayarlar'da botun altındaki yazıya bak: "Token yanlış" ya da "Telegram'a ulaşılamıyor" yazar. Sohbet
-eklendi mi, bilgisayarda internet var mı? "Conflict" yazıyorsa aynı bot iki sunucuda açıktır; birini kapat</td></tr>
 </table></div>
 
 <!-- ================================================================== -->
@@ -547,11 +540,11 @@ eklendi mi, bilgisayarda internet var mı? "Conflict" yazıyorsa aynı bot iki s
 sınıflandırıcı; <code>include/siniflandirici.h</code> cihazda RF/CNN; <code>include/model.h</code> eğitilen model (otomatik);
 <code>include/ayarlar.h</code> ayarlar; <code>include/sesler.h</code> cümleler; <code>include/kelimeler.h</code> öneri sözlüğü</td></tr>
 <tr><td><code>als/sunucu/</code></td><td><code>app.py</code> panel + başlatma; <code>mqtt_broker.py</code> MQTT aracısı; <code>cihaz.py</code> cihazla
-haberleşme, kayıt, uyarılar; <code>telegram_bot.py</code>; <code>veritabani.py</code> SQLite; <code>kesif.py</code> UDP keşif;
+haberleşme, kayıt, uyarılar; <code>veritabani.py</code> SQLite; <code>kesif.py</code> UDP keşif;
 <code>egit.py</code> eğitim ve karşılaştırma; <code>yz/</code> sinyal işlemenin Python karşılığı, model aktarma, sentetik veri;
 <code>cihaz_simulatoru.py</code>; <code>testler/</code></td></tr>
 <tr><td><code>als/sunucu/veri/</code></td><td>Çalışınca oluşur: <code>als.db</code> (mesajlar, hareketler, uyarılar), <code>kayitlar/</code> (eğitim verisi),
-<code>model/</code> (rapor, karışıklık matrisleri), <code>ayarlar.json</code> (Telegram)</td></tr>
+<code>model/</code> (rapor, karışıklık matrisleri), <code>ayarlar.json</code> (uyarı eşikleri, denek adı)</td></tr>
 <tr><td><code>als/sd_kart/mp3/</code></td><td>microSD'ye kopyalanacak 27 ses dosyası</td></tr>
 </table></div>
 <p class="alt">Testler: <code>als\sunucu</code> klasöründe <code>%USERPROFILE%\als_venv\Scripts\python.exe -m unittest discover -s testler</code>
