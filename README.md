@@ -4,20 +4,22 @@ Göz hareketiyle (EOG) iletişim: **sola/sağa bakış** menüde gezer, **çift 
 **Blynk** ile bakıcının telefonuna ve MQTT ile bilgisayardaki panele gider. Tanımayı ESP32 üzerindeki 1D-CNN yapar.
 
 - [KURULUM.html](KURULUM.html): bağlantı şeması, elektrot yerleri, kurulum, kullanım, sorun giderme (indirip tarayıcıda aç)
-- [NOTLAR.md](NOTLAR.md): mimari, dosyalar, kararların nedenleri
+- [MIMARI.md](MIMARI.md): katmanlar, veri akışı, Edge Impulse ve Blynk (rapordaki mimari şeması buradan)
+- [NOTLAR.md](NOTLAR.md): dosyalar, kararların nedenleri
 
 > **GÜVENLİK:** Elektrotlar yüzdeyken kart prize bağlı hiçbir şeye (bilgisayar, telefon şarjı) bağlı olmamalı. Pil ya da
 > powerbank kullan; dizüstüyle çalışıyorsan şarj kablosunu çıkar, harici monitör takma. Bu bir ders projesidir, tıbbi cihaz değildir.
 
-## Şu anki durum (2 Aralık 2026)
+## Şu anki durum (11 Aralık 2026)
 
 | Konu | Durum |
 |---|---|
 | ESP32 + OLED + AD8232 + DFPlayer, gözle menü | Gerçek kişide çalışıyor |
 | Kalibrasyon (sesli yönergeli) | Çalışıyor: bakış 138 mV, kırpma 72 mV, gürültü 8 mV |
 | Cihazdaki model | 1D-CNN, int8. Oturum bazlı testte CNN %96,1 · Random Forest %92,2 · kural %89,3 |
-| Sunucu, panel, kayıt, eğitim hattı | Çalışıyor, 27 otomatik test geçiyor; oturum, gün ve kişi bazlı test var |
-| Bakıcı bildirimi: Blynk | Cihaz kodu yazıldı (`cihaz/src/bulut.cpp`); **Blynk hesabıyla karta yüklenip denenmedi** |
+| Sunucu, panel, kayıt, eğitim hattı | Çalışıyor, 28 otomatik test geçiyor; oturum, gün ve kişi bazlı test var |
+| Bakıcı bildirimi: Blynk | Kod hazır (`cihaz/src/bulut.cpp`), Blynk Console'da şablon, olaylar, pano ve "ALS Cihaz 1" kurulu (Numan'ın hesabı). **Karta yüklenmedi:** karttaki yazılım hâlâ Blynk'siz eski sürüm |
+| Edge Impulse | Veri aktarma (`sunucu/ei_aktar.py`) ve cihazdaki `MODEL_TURU 3` hazır; Studio'da proje açılmadı (bkz. 9. iş) |
 | Telegram (eski yol, isteğe bağlı) | Sunucu kodu hazır, sahte sunucuyla denendi; gerçek botla denenmedi |
 
 **%96 iyimser bir sayıdır:** 1 kişi, 1 gün, 103 pencere; ayrıca test oturumu kendi etiketlerinden hesaplanan kalibrasyonla
@@ -70,6 +72,8 @@ Neden Blynk: derste işlendi (5. ve 7. hafta), hocanın örnek projesi de bildir
 bağlandığı için bilgisayar kapalıyken de bildirim gider. Arduino Cloud'un ücretsiz planında telefona bildirim (Trigger) yok.
 1. blynk.cloud'da hesap aç, şablonu kur: olaylar `mesaj`, `acil`, `acil_iptal`, `elektrot`; V0 son mesaj, V1 acil, V2 Geliyorum
    düğmesi, V3 elektrot (adım adım: KURULUM.html, bölüm 6.4).
+   **Yapıldı (Numan'ın hesabında, cihaz "ALS Cihaz 1").** Başka bilgisayarda devam ederken üç satırı Numan'dan özel mesajla al;
+   token git'e girmez.
 2. Cihaz sayfasındaki üç satırı (`BLYNK_TEMPLATE_ID`, `BLYNK_TEMPLATE_NAME`, `BLYNK_AUTH_TOKEN`) `gizli.h`'a yapıştır, Upload.
 3. Elektrotsuz dene: seri monitörde `d` `s` ile EVET'i seç; telefonda "Geliyorum"a bas.
 
@@ -88,6 +92,18 @@ YAZI YAZ hiç denenmedi. Kısa bir mesajı birkaç kez yazıp gönder; panel →
 ### 7. Yanlış acil çağrı kontrolü
 2 Aralık'ta 4 acil çağrı gitti, 3'ü gözle ve kural tabanlı yöntem açıkken; hepsi iptal edildi. Bilerek mi yapıldığı belli değil,
 Utkuhan'a sor. Yeni modelle 10 dakika serbest kullanımda kaç yanlış seçim olduğunu say.
+
+### 9. Edge Impulse ile model (11 Aralık: hocanın örnek projesi gibi TinyML Edge Impulse ile)
+Adım adım: [MIMARI.md](MIMARI.md) → "Edge Impulse ile model". Kısaca:
+1. Kayıtlar (1. iş) geldikten sonra `sunucu` klasöründe: `python ei_aktar.py` (kurulum.bat'ın kurduğu Python ortamıyla) →
+   `sunucu\veri\edge_impulse\training` ve `testing`.
+2. edgeimpulse.com'da proje aç, iki klasörü Data acquisition → Upload data ile kendi kategorisine yükle.
+3. Impulse: 100 Hz, pencere 1500 ms, stride 1500 ms; Raw data + Classification; eğit; Model testing sonucunu not al.
+4. Deployment → Arduino library (int8, EON) → zip'i `cihaz\lib\` altına aç → `yerel.ini`'ye
+   `build_flags = -DEI_KUTUPHANE=\"<proje>_inferencing.h\"` → Upload.
+
+**Bitti sayılır:** seri monitörde `model:edge-impulse`, gözle menü çalışıyor; rapora Edge Impulse ve kendi CNN'imizin gün bazlı
+sonucu yan yana giriyor.
 
 ### 8. Rapor ve sunum
 - Sonuç tabloları ve karışıklık matrisleri: `sunucu\veri\model`.

@@ -2,6 +2,7 @@
 // Eğitilmiş modelin cihazda çalıştırılması (TinyML). Model ağırlıkları model.h'tadır (egit.py üretir).
 //   MODEL_TURU 1: Random Forest  → öznitelikler (ozellikCikar) üzerinde ağaç oylaması
 //   MODEL_TURU 2: 1D-CNN         → normalize pencere üzerinde evrişim katmanları
+//   MODEL_TURU 3: Edge Impulse   → Studio'da eğitilip "Arduino library" olarak indirilen model (EI_KUTUPHANE)
 // CNN ağırlıkları flaşta int8 (4 kat küçük) durur, açılışta float'a çevrilir.
 // Python karşılığı: als/sunucu/yz/model_c.py (aynı hesap, testte karşılaştırılır).
 #include "eog_isleme.h"
@@ -9,6 +10,21 @@
 #include MODEL_DOSYASI      // bilgisayardaki testte başka bir model dosyası denemek için
 #else
 #include "model.h"
+#endif
+
+#ifdef EI_KUTUPHANE
+// Edge Impulse modeli: Studio → Deployment → "Arduino library" zip'i cihaz/lib/ altına açılır ve yerel.ini'ye
+//   build_flags = -DEI_KUTUPHANE=\"<proje_adi>_inferencing.h\"
+// yazılır. Bu durumda model.h'taki model kullanılmaz. Girdi bizim pencerenin aynısı: 150 örnek x (eog, gyro),
+// aynı kalibrasyonla normalize (ei_aktar.py bu pencereleri Edge Impulse'a yükler).
+#include <string.h>
+#include EI_KUTUPHANE
+#undef MODEL_TURU
+#define MODEL_TURU 3
+#undef MODEL_ADI
+#define MODEL_ADI "edge-impulse"
+#undef MODEL_BILGI
+#define MODEL_BILGI "Edge Impulse: " EI_CLASSIFIER_PROJECT_NAME
 #endif
 
 static inline int eogEnBuyuk(const float* v, int n) {
@@ -136,6 +152,31 @@ static inline int modelSinifla(const float* w, const float* gw, const float* oz,
     top += olas[o];
   }
   for (int o = 0; o < SINIF_SAYISI; o++) olas[o] /= top;
+  return eogEnBuyuk(olas, SINIF_SAYISI);
+}
+
+#elif MODEL_TURU == 3
+// ================================================================ Edge Impulse
+static_assert(EI_CLASSIFIER_DSP_INPUT_FRAME_SIZE == PENCERE * 2,
+              "Edge Impulse impulse'u 100 Hz, 1500 ms pencere ve 2 eksen (eog, gyro) ile kurulmali");
+static float eiGirdi[PENCERE * 2];
+
+static inline void modelHazirla() {}
+
+static inline int modelSinifla(const float* w, const float* gw, const float* oz, float* olas) {
+  (void)oz;
+  for (int t = 0; t < PENCERE; t++) {   // Edge Impulse ham veriyi zaman sırasında, eksenler yan yana ister
+    eiGirdi[2 * t] = w[t];
+    eiGirdi[2 * t + 1] = gw[t];
+  }
+  signal_t sinyal;
+  if (numpy::signal_from_buffer(eiGirdi, PENCERE * 2, &sinyal) != 0) return -1;
+  ei_impulse_result_t sonuc = {};
+  if (run_classifier(&sinyal, &sonuc, false) != EI_IMPULSE_OK) return -1;
+  for (int o = 0; o < SINIF_SAYISI; o++) olas[o] = 0;
+  for (size_t i = 0; i < EI_CLASSIFIER_LABEL_COUNT; i++)   // etiket adlarıyla eşle (sıra farklı olabilir)
+    for (int o = 0; o < SINIF_SAYISI; o++)
+      if (strcmp(sonuc.classification[i].label, SINIF_ADI[o]) == 0) olas[o] = sonuc.classification[i].value;
   return eogEnBuyuk(olas, SINIF_SAYISI);
 }
 
