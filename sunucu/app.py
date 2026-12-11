@@ -14,7 +14,6 @@ import socket
 import subprocess
 import sys
 import threading
-import time
 
 from flask import Flask, abort, jsonify, render_template, request, send_from_directory
 
@@ -196,6 +195,21 @@ def uygulama_olustur(cihaz, db, tg, panel_ayar, egitici):
         if m not in ("otomatik", "rf", "cnn"):
             abort(400)
         return jsonify(ok=egitici.baslat(m))
+
+    @app.post("/api/edge_impulse")
+    def edge_impulse():
+        """Kayıtları Edge Impulse'a yüklenecek CSV'lere çevirir (ei_aktar.py, ayrı süreçte; TensorFlow yüklemesin diye)."""
+        cikti = os.path.join(ayarlar.VERI_KLASORU, "edge_impulse")
+        ortam = dict(os.environ, PYTHONIOENCODING="utf-8", TF_CPP_MIN_LOG_LEVEL="2")
+        try:
+            r = subprocess.run([sys.executable, "ei_aktar.py", "--kayitlar", ayarlar.KAYIT_KLASORU, "--cikti", cikti],
+                               cwd=ayarlar.KLASOR, capture_output=True, text=True, encoding="utf-8",
+                               errors="replace", env=ortam, timeout=300)
+        except subprocess.TimeoutExpired:
+            return jsonify(ok=False, cikti="5 dakikada bitmedi"), 500
+        satirlar = [s for s in (r.stdout + r.stderr).splitlines()
+                    if s.strip() and not s.startswith(("WARNING", "I0000", "W0000")) and "tensorflow" not in s.lower()]
+        return jsonify(ok=r.returncode == 0, klasor=cikti, cikti="\n".join(satirlar[-15:]))
 
     return app
 

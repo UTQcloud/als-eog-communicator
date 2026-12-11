@@ -60,13 +60,31 @@ async function geliyorum(id) {
 }
 
 // ------------------------------------------------------------ sekmeler
-document.querySelectorAll(".sekme-btn").forEach((b) => b.addEventListener("click", () => {
-  document.querySelectorAll(".sekme-btn").forEach((x) => x.classList.toggle("aktif", x === b));
-  document.querySelectorAll(".sekme").forEach((x) => x.classList.toggle("aktif", x.id === "sekme-" + b.dataset.sekme));
-  aktifSekme = b.dataset.sekme;
-  if (aktifSekme === "mesajlar") mesajlarYenile();
-  if (aktifSekme === "veri") { kayitlarYenile(); modelYenile(); ayarlarYukle(); }
-  if (aktifSekme === "ayarlar") ayarlarYukle();
+// Açık sekme adres çubuğunda (#veri gibi) tutulur: sayfa yenilenince aynı sekmede kalır.
+function sekmeAc(ad) {
+  if (!$("#sekme-" + ad)) ad = "canli";
+  document.querySelectorAll(".sekme-btn").forEach((x) => x.classList.toggle("aktif", x.dataset.sekme === ad));
+  document.querySelectorAll(".sekme").forEach((x) => x.classList.toggle("aktif", x.id === "sekme-" + ad));
+  aktifSekme = ad;
+  history.replaceState(null, "", "#" + ad);
+  if (ad === "mesajlar") mesajlarYenile();
+  if (ad === "veri") { kayitlarYenile(); modelYenile(); ayarlarYukle(); }
+  if (ad === "ayarlar") ayarlarYukle();
+  if (ad === "canli") requestAnimationFrame(grafikCiz);
+}
+document.querySelectorAll(".sekme-btn").forEach((b) => b.addEventListener("click", () => sekmeAc(b.dataset.sekme)));
+// "Adım adım anlatım →" gibi bağlantılar Rehber'deki ilgili bölümü açıp oraya kaydırır
+document.querySelectorAll("[data-git]").forEach((a) => a.addEventListener("click", (ev) => {
+  ev.preventDefault();
+  sekmeAc("rehber");
+  const bolum = document.getElementById(a.dataset.git);
+  bolum.open = true;
+  bolum.scrollIntoView({ behavior: "smooth", block: "start" });
+}));
+// Rehberdeki kod kutularının "Kopyala" düğmesi
+document.querySelectorAll(".kopyala").forEach((b) => b.addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(b.nextElementSibling.textContent); bildir("Kopyalandı"); }
+  catch (_) { bildir("Kopyalanamadı: metni elle seçin"); }
 }));
 document.querySelectorAll("[data-komut]").forEach((b) => b.addEventListener("click", () => {
   if (b.dataset.onay && !confirm(b.dataset.onay)) return;
@@ -153,6 +171,8 @@ function durumCiz(o) {
     ekle("Wi-Fi", d.rssi ? `${d.rssi} dBm` : "—", d.rssi < -80 ? "orta" : "");
     ekle("Hoparlör", d.ses ? (d.sessiz ? "sessiz (anahtar)" : "açık") : "bulunamadı", d.ses ? "" : "orta");
     if (d.mpu != null) ekle("Baş sensörü", d.mpu ? "var" : "bulunamadı", d.mpu ? "" : "orta");
+    if (d.blynk != null) ekle("Telefon (Blynk)", d.blynk > 0 ? "bağlı" : d.blynk === 0 ? "bağlanamadı" : "kapalı (token yok)",
+      d.blynk > 0 ? "iyi" : "orta");
     if (d.pil != null) ekle("Pil", `${d.pil} V`, d.pil < 3.5 ? "kotu" : "");
     ekle("Çalışma", sure(d.calisma));
   } else {
@@ -175,8 +195,9 @@ function durumCiz(o) {
   $("#uyarilar").replaceChildren(...(o.uyarilar || []).map((u) => el("li", {},
     el("span", { class: "zaman" }, u.zaman.slice(0, 5)), el("span", { class: "metin" }, u.metin))));
   if (!(o.uyarilar || []).length) $("#uyarilar").replaceChildren(el("li", {}, el("span", { class: "not" }, "Uyarı yok.")));
-  if (o.telegram && !o.telegram.ayarli) $("#uyarilar").append(el("li", {}, el("span", { class: "not" },
-    "Telegram ayarlanmadı: bildirimler sadece bu panelde görünür (Ayarlar).")));
+  // Telefona bildirim yolu yoksa hatırlat (Blynk cihazda, Telegram sunucuda; biri yeterli)
+  if (o.bagli && !(d.blynk > 0) && !o.telegram?.ayarli) $("#uyarilar").append(el("li", {}, el("span", { class: "not" },
+    "Telefona bildirim gitmiyor: Blynk bağlı değil, Telegram ayarlı değil (Rehber → 6).")));
 
   oturumCiz(o);
 }
@@ -385,6 +406,20 @@ $("#egit").addEventListener("click", async () => {
   catch (e) { bildir("Başlatılamadı: " + e.message); }
 });
 
+$("#ei-hazirla").addEventListener("click", async () => {
+  const b = $("#ei-hazirla"), kutu = $("#ei-sonuc");
+  b.disabled = true;
+  b.textContent = "Hazırlanıyor…";
+  try {
+    const r = await api("/api/edge_impulse", {});
+    kutu.textContent = r.cikti + (r.ok ? "\n\nŞimdi Studio'da Data acquisition → Upload data: önce training, sonra testing klasörü." : "");
+    bildir(r.ok ? "Dosyalar hazır" : "Hazırlanamadı");
+  } catch (e) { kutu.textContent = "Hata: " + e.message; }
+  kutu.classList.remove("gizli");
+  b.disabled = false;
+  b.textContent = "Edge Impulse dosyalarını hazırla";
+});
+
 // ------------------------------------------------------------ ayarlar
 // Botun durumu ve bota yazanlar. Ayarlar açıkken kendiliğinden yenilenir; kullanıcının yazdığı kutulara dokunmaz,
 // düğmeler tam basılırken değişmesin diye yalnızca bir şey değiştiyse yeniden çizilir.
@@ -451,6 +486,7 @@ $("#ses-no").replaceChildren(...SESLER.map((s, i) => el("option", { value: i + 1
 $("#ses-cal").addEventListener("click", () => komut({ k: "ses", no: +$("#ses-no").value }));
 
 // ------------------------------------------------------------ zamanlayıcılar
+sekmeAc(location.hash.slice(1) || "canli");
 durumYenile();
 setInterval(durumYenile, 1000);
 setInterval(sinyalYenile, 250);

@@ -18,6 +18,7 @@
     <button class="sekme-btn" data-sekme="mesajlar">Mesajlar</button>
     <button class="sekme-btn" data-sekme="veri">Veri &amp; Model</button>
     <button class="sekme-btn" data-sekme="ayarlar">Ayarlar</button>
+    <button class="sekme-btn" data-sekme="rehber">Rehber</button>
   </nav>
 </header>
 
@@ -141,6 +142,21 @@
     </div>
 
     <div class="kart">
+      <div class="kart-bas">
+        <h2>Edge Impulse ile eğitim</h2>
+        <a href="#rehber-ei" class="not" data-git="rehber-ei">Adım adım anlatım →</a>
+      </div>
+      <p class="not">Kayıtlar Edge Impulse'a yüklenecek CSV dosyalarına çevrilir: cihazın kestiği 1,5 sn'lik pencerenin aynısı
+        (150 örnek × eog, gyro). En son gün test için ayrılır. Sonra dosyaları Studio'da <b>Data acquisition → Upload data</b>
+        ile yükle.</p>
+      <div class="satir">
+        <button id="ei-hazirla" class="btn">Edge Impulse dosyalarını hazırla</button>
+        <a class="btn hayalet" href="https://studio.edgeimpulse.com" target="_blank" rel="noopener">Edge Impulse Studio'yu aç</a>
+      </div>
+      <pre id="ei-sonuc" class="log gizli"></pre>
+    </div>
+
+    <div class="kart">
       <h2>Son eğitim raporu</h2>
       <div id="rapor"><p class="not">Henüz eğitim yapılmadı.</p></div>
     </div>
@@ -160,7 +176,7 @@
   <section id="sekme-ayarlar" class="sekme">
     <div class="izgara iki">
       <div class="kart">
-        <h2>Telegram bildirimleri</h2>
+        <h2>Telegram bildirimleri <span class="not">(isteğe bağlı; asıl bildirim Blynk ile)</span></h2>
         <ol class="not">
           <li>Telegram'da <b>@BotFather</b>'a <code>/newbot</code> yazıp bot oluştur, verilen token'ı buraya yapıştır, Kaydet'e bas.</li>
           <li>Altta botun adı görünür. Bakıcının telefonundan o bota girip <b>Başlat</b>'a bas (<code>/start</code>).</li>
@@ -223,6 +239,196 @@
         <dl id="sistem-bilgi" class="tablo-dl"></dl>
       </div>
     </div>
+  </section>
+
+  <!-- ======================================================== REHBER -->
+  <section id="sekme-rehber" class="sekme rehber">
+    <div class="kart">
+      <h2>Rehber</h2>
+      <p class="not">Kurulumdan günlük kullanıma, veri toplamadan Edge Impulse'a kadar her şey. Başlığa tıklayınca açılır.
+        Ayrıntılı bağlantı şeması: proje klasöründeki <code>KURULUM.html</code>, mimari: <code>MIMARI.md</code>.</p>
+      <div class="uyari-kutu"><b>Güvenlik:</b> Elektrotlar yüzdeyken kart prize bağlı hiçbir şeye bağlı olmamalı (şarjdaki dizüstü,
+        telefon şarjı, harici monitör). Kartı powerbank'le besle ya da dizüstünün şarj kablosunu çıkar. Bu bir ders projesidir,
+        tıbbi cihaz değildir.</div>
+    </div>
+
+    <details class="kart rehber-bolum" id="rehber-hizli" open>
+      <summary>1. Her kullanımda: hızlı başlangıç</summary>
+      <ol class="adimlar">
+        <li>Bilgisayarda <code>sunucu\baslat.bat</code>'ı çalıştır; panel <code>http://localhost:5050</code>'te açılır.</li>
+        <li>Kartı powerbank'e tak. 10-20 sn içinde üstte <span class="rozet yesil">Cihaz bağlı</span> görünür.</li>
+        <li>Elektrotları tak (bölüm 2). <b>Canlı</b> sekmesindeki Cihaz kartında "Temas var" yazmalı.</li>
+        <li>Kalibrasyon yap (bölüm 3). Cihaz açıldıktan sonraki ilk 20-30 sn hareketleri kaçırabilir, bekle.</li>
+        <li>Gözle kullan: sağa/sola bak = gez, hızlı çift kırp = seç. Seçilen cümle hoparlörden okunur, Blynk'le telefona gider.</li>
+      </ol>
+      <p class="not">Kartın ağı değiştiyse: <code>cihaz\include\gizli.h</code>'taki Wi-Fi adı ve şifresini düzelt (ad büyük-küçük
+        harfe duyarlı, 2,4 GHz olmalı), kartı USB'ye takıp PlatformIO'dan Upload.</p>
+    </details>
+
+    <details class="kart rehber-bolum" id="rehber-elektrot">
+      <summary>2. Elektrotları takma</summary>
+      <div class="iki-sutun">
+        <svg viewBox="0 0 360 300" class="yuz-cizim" role="img" aria-label="Elektrot yerleşimi">
+          <text x="85" y="18" text-anchor="middle" class="yz-not">senin SAĞIN</text>
+          <text x="275" y="18" text-anchor="middle" class="yz-not">senin SOLUN</text>
+          <ellipse cx="180" cy="165" rx="105" ry="130" class="yz-yuz"/>
+          <path d="M100 122 Q128 108 160 120" class="yz-cizgi"/>
+          <path d="M200 120 Q232 108 260 122" class="yz-cizgi"/>
+          <ellipse cx="132" cy="145" rx="22" ry="9" class="yz-goz"/><circle cx="132" cy="145" r="4.5" class="yz-bebek"/>
+          <ellipse cx="228" cy="145" rx="22" ry="9" class="yz-goz"/><circle cx="228" cy="145" r="4.5" class="yz-bebek"/>
+          <path d="M180 155 L170 200 Q180 207 190 200" class="yz-cizgi"/>
+          <path d="M152 240 Q180 254 208 240" class="yz-cizgi"/>
+          <path d="M96 145 L232 96" class="yz-hat"/>
+          <circle cx="96" cy="145" r="10" fill="#eab308" stroke="#854d0e" stroke-width="2"/>
+          <circle cx="232" cy="96" r="10" fill="#dc2626" stroke="#7f1d1d" stroke-width="2"/>
+          <circle cx="180" cy="72" r="10" fill="#16a34a" stroke="#14532d" stroke-width="2"/>
+          <text x="96" y="182" text-anchor="middle" class="yz-yazi">L (sarı)</text>
+          <text x="282" y="92" text-anchor="middle" class="yz-yazi">kırmızı</text>
+          <text x="180" y="52" text-anchor="middle" class="yz-yazi">yeşil</text>
+        </svg>
+        <div>
+          <table class="tablo-sade">
+            <tr><th>Uç</th><th>Nereye</th></tr>
+            <tr><td><span class="nokta sari-n"></span> L (sarı)</td><td>Kendi <b>sağ</b> gözünün dış köşesi, ~1 cm şakağa doğru</td></tr>
+            <tr><td><span class="nokta kirmizi-n"></span> Kırmızı</td><td>Kendi <b>sol</b> kaşının 1-2 cm üstü</td></tr>
+            <tr><td><span class="nokta yesil-n"></span> Yeşil</td><td>Alnın ortası (referans)</td></tr>
+          </table>
+          <ol class="adimlar">
+            <li>Deriyi alkollü pamukla sil, kurusun (krem ve makyaj olmasın).</li>
+            <li>Jelli elektrotları yapıştır, kabloları çıtçıtla tak. Kabloyu alına ya da kulak arkasına bantla.</li>
+            <li><b>Kontrol:</b> Canlı sekmesindeki grafikte birkaç kez kırp. Çizgi <b>aşağı</b> sapmalı, sağa bakınca
+              <b>yukarı</b>. Kırpma yukarı gidiyorsa elektrotlar aynalanmıştır (sarı sol göze, kırmızı sağ kaşa); düzelt.</li>
+          </ol>
+          <p class="not">"Sağ" ve "sol" senin kendi sağın ve solun; aynada ters görünür. Her takışta aynı yerlere tak ve yeniden
+            kalibre et. Elektrotlar tek kullanımlıktır.</p>
+        </div>
+      </div>
+    </details>
+
+    <details class="kart rehber-bolum" id="rehber-kalibrasyon">
+      <summary>3. Kalibrasyon ve gözle kullanım</summary>
+      <p><b>Kalibrasyon</b> (~1,2 dk): Veri &amp; Model → <b>Kalibrasyon başlat</b> (ya da cihazdaki Buton 1). Panele değil
+        <b>cihazın ekranına</b> bak; panel ~1 sn geç gösterir.</p>
+      <table class="tablo-sade">
+        <tr><th>Ekranda</th><th>Ne yapılır</th></tr>
+        <tr><td>HAZIR OL · ORTAYA BAK</td><td>Ortadaki noktaya bak, bekle. Yön henüz gösterilmez.</td></tr>
+        <tr><td>SOLA / SAĞA BAK</td><td>Ekran ters dönüp hoparlör söyleyince gözü yana götür ve <b>hemen ortaya dön</b>. Yanda beklersen
+          dönüş ters yöne bakış sanılır.</td></tr>
+        <tr><td>2 KEZ KIRP</td><td>Hızlı "kırp-kırp": iki kırpma arası en çok 0,7 sn. Belirgin kırp.</td></tr>
+        <tr><td>1 KEZ KIRP</td><td>Tek, normal bir kırpma.</td></tr>
+        <tr><td>DİNLEN</td><td>Gözler açık, ekrana normal bak; doğal kırpabilirsin.</td></tr>
+      </table>
+      <p><b>Menü:</b> sağa/sola bakış imleci kaydırır, çift kırpma seçer. EVET · HAYIR · CÜMLELER · YAZI YAZ (harf grubu → harf,
+        kelime önerisi) · ACİL ÇAĞRI (bir kez daha çift kırpınca gider) · DURAKLAT (devam için 5 sn içinde iki kez çift kırp).
+        Buton 2: kısa = duraklat / alarmı sustur, uzun = ana menü.</p>
+      <p class="not">Kalibrasyon tutmazsa kayıt Veri &amp; Model sekmesinde kalır; "Sol ve sağ ayırt edilemedi" genelde erken/geç
+        bakmaktan ya da aynalanmış elektrottan olur.</p>
+    </details>
+
+    <details class="kart rehber-bolum" id="rehber-veri">
+      <summary>4. Veri toplama ve kendi modelimiz</summary>
+      <ol class="adimlar">
+        <li>Veri &amp; Model → <b>Denek adı</b>'na kendi adını yaz, Kaydet (kayıtlar bu adla tutulur).</li>
+        <li>Önce kalibrasyon, sonra <b>Veri toplama başlat</b> (10 tekrar ≈ 3,5 dk). Günde 2 oturum.</li>
+        <li><b>3 farklı gün</b>, iki kişi. Günler arasında elektrotları çıkar; ertesi gün yeniden tak ve kalibre et.</li>
+        <li><b>Eğitimi başlat</b>: kural tabanlı, Random Forest ve 1D-CNN oturum, gün ve kişi bazlı testle karşılaştırılır.
+          En iyisi <code>cihaz\include\model.h</code>'a yazılır.</li>
+        <li>VS Code → PlatformIO → <b>Upload</b>. Seri monitörde <code>i</code> yazınca <code>model:</code> satırı görünür.</li>
+      </ol>
+      <p class="not">Wi-Fi zayıfsa (−70 dBm ve altı) kayıtta boşluk olur: kartı modeme yakın tut. İptal edilen ya da kalibrasyonu
+        tutmayan kayıtlar eğitimde otomatik atlanır.</p>
+    </details>
+
+    <details class="kart rehber-bolum" id="rehber-ei">
+      <summary>5. Edge Impulse ile eğitim</summary>
+      <p>Edge Impulse'a cihazın tanırken kullandığı pencerenin aynısı verilir; orada eğitilen model ESP32'ye Arduino kütüphanesi
+        olarak geri gelir. Tetikleme, kalibrasyon ve "emin değil" reddi aynı kalır; yalnız sınıflandırıcı değişir.</p>
+      <ol class="adimlar">
+        <li>Veri &amp; Model → <b>Edge Impulse dosyalarını hazırla</b>. Dosyalar <code>sunucu\veri\edge_impulse\training</code> ve
+          <code>testing</code> klasörlerine yazılır (etiket dosya adının başında: sol, sag, cift, dinlenme).</li>
+        <li><a href="https://studio.edgeimpulse.com" target="_blank" rel="noopener">studio.edgeimpulse.com</a>'da projeyi aç
+          (mevcut: <b>UTQcloud-project-1</b>). <b>Data acquisition → Upload data</b>: önce <code>training</code> dosyalarını
+          kategori <b>Training</b>, sonra <code>testing</code> dosyalarını kategori <b>Test</b> ile yükle; Label: <i>Infer from
+          filename</i>. Eski verileri yenilemek için önce Data acquisition'dan silebilirsin.</li>
+        <li><b>Create impulse</b>: Time series, window <b>1500 ms</b>, stride <b>1500 ms</b>, <b>100 Hz</b>, zero-pad açık.
+          Processing: <b>Raw data</b>, Learning: <b>Classification</b> → Save impulse. Girdi 300 özellik olmalı (150 × 2).</li>
+        <li><b>Raw data</b> → Save parameters → <b>Generate features</b>.</li>
+        <li><b>Classifier</b> → sağ üstteki ⋮ → <i>Switch to Keras (expert) mode</i> → <code>model = Sequential()</code> ile başlayan
+          mimari kısmını aşağıdakiyle değiştir (varsayılan küçük ağ kırpmalarda kararsız kalıyordu) → <b>Save &amp; train</b>.
+          <div class="kod-kutu"><button class="btn kucuk hayalet kopyala">Kopyala</button><pre>EPOCHS = args.epochs or 100
+LEARNING_RATE = args.learning_rate or 0.001
+# ...
+model = Sequential()
+model.add(Reshape((150, 2), input_shape=(input_length, )))
+model.add(Conv1D(8, kernel_size=7, padding='same', activation='relu'))
+model.add(MaxPooling1D(pool_size=3, padding='same'))
+model.add(Conv1D(16, kernel_size=5, padding='same', activation='relu'))
+model.add(MaxPooling1D(pool_size=2, padding='same'))
+model.add(Conv1D(16, kernel_size=5, padding='same', activation='relu'))
+model.add(MaxPooling1D(pool_size=5, padding='same'))
+model.add(Flatten())
+model.add(Dropout(0.3))
+model.add(Dense(16, activation='relu'))
+model.add(Dense(classes, name='y_pred', activation='softmax'))</pre></div></li>
+        <li><b>Model testing → Classify all</b>: ayrı tutulan günün sonucu. Rapor için ekran görüntüsü al (2 Aralık verisiyle %97,6).</li>
+        <li><b>Deployment</b>: <b>Arduino library</b>, <b>Quantized (int8)</b>, EON Compiler → <b>Build</b>. İnen zip'i
+          <code>cihaz\lib\</code> altına aç (eski klasörü sil).</li>
+        <li><code>cihaz\yerel.ini</code>'ye şunları ekle (bu dosya git'e gitmez; <code>yerel.ornek.ini</code>'den kopyala):
+          <div class="kod-kutu"><button class="btn kucuk hayalet kopyala">Kopyala</button><pre>build_flags = -DEI_KUTUPHANE=\"UTQcloud-project-1_inferencing.h\"
+lib_deps =
+    knolleary/PubSubClient@^2.8
+    bblanchon/ArduinoJson@^7.2.0
+    olikraus/U8g2@^2.35.30
+    dfrobot/DFRobotDFPlayerMini@^1.0.6
+    adafruit/DHT sensor library@^1.4.6
+    adafruit/Adafruit Unified Sensor@^1.1.14
+    blynkkk/Blynk@^1.3.2
+    UTQcloud-project-1_inferencing</pre></div>
+          Kütüphane <code>#include</code> makroyla eklendiği için PlatformIO onu kendisi bulamıyor; listeye elle yazılır.</li>
+        <li>PlatformIO → <b>Upload</b>. Seri monitörde <code>i</code>: <code>model:edge-impulse</code>. Panelde Cihaz kartında
+          "Yapay zekâ (EDGE-IMPULSE)" görünür. Kendi CNN'imize dönmek için <code>build_flags</code> ve <code>lib_deps</code>
+          satırlarını sil, yeniden yükle.</li>
+      </ol>
+    </details>
+
+    <details class="kart rehber-bolum" id="rehber-blynk">
+      <summary>6. Telefona bildirim (Blynk)</summary>
+      <ol class="adimlar">
+        <li><code>cihaz\include\gizli.h</code>'ta üç satır olmalı: <code>BLYNK_TEMPLATE_ID</code>, <code>BLYNK_TEMPLATE_NAME</code>,
+          <code>BLYNK_AUTH_TOKEN</code> (Blynk Console → cihaz sayfası). Token şifre gibidir, kimseyle paylaşma.</li>
+        <li>Telefona <b>Blynk IoT</b> uygulamasını kur, aynı hesapla gir. "ALS Cihaz 1"in yanındaki yeşil nokta = cihaz bağlı.</li>
+        <li>Uygulamada 🔧 → widget ekle, her birinin Settings'inde Datastream'i seç:
+          <table class="tablo-sade">
+            <tr><th>Widget</th><th>Datastream</th><th>Title / ayar</th></tr>
+            <tr><td>Labeled Value</td><td>V0</td><td>Son mesaj</td></tr>
+            <tr><td>LED</td><td>V1</td><td>Acil</td></tr>
+            <tr><td>Button</td><td>V2</td><td>Bakıcı · Mode: Push · OFF/ON: Geliyorum</td></tr>
+            <tr><td>LED</td><td>V3</td><td>Elektrot</td></tr>
+          </table></li>
+        <li>Dene: cihazda bir cümle seç → telefona bildirim → "Geliyorum" → cihaz "Bakıcınız geliyor" der.</li>
+      </ol>
+      <p class="not">Ücretsiz planda günde 100 olay: sıradan mesajlar 90'da kesilir, kalanı acile ayrılır.</p>
+    </details>
+
+    <details class="kart rehber-bolum" id="rehber-sorun">
+      <summary>7. Sorun giderme</summary>
+      <table class="tablo-sade">
+        <tr><th>Belirti</th><th>Çözüm</th></tr>
+        <tr><td>Cihaz bağlı değil</td><td><code>baslat.bat</code> açık mı? Kart ve bilgisayar aynı ağda mı? Güvenlik duvarında Python'a
+          Özel ağ izni. Ağ değiştiyse <code>gizli.h</code>.</td></tr>
+        <tr><td>TEMAS YOK (LO+−)</td><td>Kablo takılı değil ya da elektrot kalkmış. Kablo takılı değilken grafikteki sıçramalar
+          parazittir, önemsiz.</td></tr>
+        <tr><td>Sol ve sağ ayırt edilemedi</td><td>Yön çıkınca hemen bak ve dön; panele değil cihaz ekranına bak; elektrotların aynalanmadığını
+          kontrol et (kırpma aşağı sapmalı).</td></tr>
+        <tr><td>Çift kırpma seçmiyor</td><td>Daha hızlı kırp (arası &lt; 0,7 sn) ve belirgin kırp.</td></tr>
+        <tr><td>Upload: Failed to connect</td><td>Bluetooth portu seçilmiş. <code>yerel.ini</code>'de <code>upload_port</code>'u
+          Aygıt Yöneticisi'ndeki "Silicon Labs CP210x" numarası yap. Takılırsa BOOT düğmesine basılı tut.</td></tr>
+        <tr><td>Canlı grafik donuk</td><td>Sayfayı yenile (F5).</td></tr>
+        <tr><td>Ses yok / kısık</td><td>SD kartta dosyalar <code>mp3</code> klasöründe mi? Hoparlör SPK_1/SPK_2'de mi? DFPlayer'a
+          470 µF kondansatör.</td></tr>
+        <tr><td>Kart kendini resetliyor</td><td>Besleme yetmiyor: sağlam powerbank, kondansatör, ses seviyesini düşür.</td></tr>
+      </table>
+    </details>
   </section>
 </main>
 <div id="bildirim" class="bildirim gizli"></div>

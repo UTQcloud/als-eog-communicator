@@ -838,6 +838,7 @@ static void durumYayinla() {
   d["calisma"] = millis() / 1000;
   d["kayip"] = (uint32_t)kayipOrnek;
   d["ses"] = dfVar;
+  d["blynk"] = BULUT_VAR ? (bulutBagli() ? 1 : 0) : -1;   // -1: gizli.h'ta token yok (panel "kapalı" yazar)
 #if MPU_VAR
   d["mpu"] = mpuVar;                     // panel "Baş sensörü" satırını ve grafikteki şeridi buna göre gösterir
 #endif
