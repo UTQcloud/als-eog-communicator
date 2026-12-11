@@ -9,17 +9,17 @@
 <body>
 <header>
   <div class="marka">
-    <h1>ALS Göz İletişim</h1>
-    <span class="alt">Bakıcı paneli</span>
+    <div class="logo"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></div>
+    <div><h1>ALS Göz İletişim</h1><span class="alt">Bakıcı paneli</span></div>
   </div>
-  <div id="baglanti" class="rozet gri">Bağlanıyor…</div>
   <nav>
-    <button class="sekme-btn aktif" data-sekme="canli">Canlı</button>
-    <button class="sekme-btn" data-sekme="mesajlar">Mesajlar</button>
-    <button class="sekme-btn" data-sekme="veri">Veri &amp; Model</button>
-    <button class="sekme-btn" data-sekme="ayarlar">Ayarlar</button>
-    <button class="sekme-btn" data-sekme="rehber">Rehber</button>
+    <button class="sekme-btn aktif" data-sekme="canli"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Canlı</span></button>
+    <button class="sekme-btn" data-sekme="mesajlar"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 21l1.8-5.5A8 8 0 1 1 21 12z"/></svg><span>Mesajlar</span></button>
+    <button class="sekme-btn" data-sekme="veri"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span>Veri &amp; Model</span></button>
+    <button class="sekme-btn" data-sekme="ayarlar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Ayarlar</span></button>
+    <button class="sekme-btn" data-sekme="rehber"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/><path d="M6.5 17A2.5 2.5 0 0 0 4 19.5 2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Rehber</span></button>
   </nav>
+  <div id="baglanti" class="rozet gri">Bağlanıyor…</div>
 </header>
 
 <div id="alarm" class="alarm gizli">
@@ -36,36 +36,22 @@
 <main>
   <!-- ======================================================== CANLI -->
   <section id="sekme-canli" class="sekme aktif">
-    <div class="izgara iki">
+    <div id="cihaz-durum" class="durum-izgara"></div>
+
+    <div class="izgara ana">
       <div class="kart">
-        <h2>Hastanın ekranı</h2>
+        <div class="kart-bas"><h2>Hastanın ekranı</h2><span class="not" id="ayna-not"></span></div>
         <div id="ayna" class="oled">
           <div class="oled-ust"><span id="ayna-baslik">—</span><span id="ayna-hareket"></span></div>
           <div id="ayna-yazi" class="oled-yazi gizli"></div>
           <div class="oled-orta"><span id="ayna-secili">Cihaz bekleniyor</span></div>
           <div class="oled-alt"><span id="ayna-sol"></span><span id="ayna-sag"></span></div>
         </div>
-        <p class="not" id="ayna-not"></p>
       </div>
       <div class="kart">
         <h2>Bekleyen mesajlar</h2>
         <ul id="bekleyen" class="liste"></ul>
-        <p class="not" id="bekleyen-bos">Yanıt bekleyen mesaj yok.</p>
-      </div>
-    </div>
-
-    <div class="izgara uc">
-      <div class="kart">
-        <h2>Cihaz</h2>
-        <dl id="cihaz-durum" class="tablo-dl"></dl>
-      </div>
-      <div class="kart">
-        <h2>Son göz hareketleri</h2>
-        <ul id="olaylar" class="liste sik"></ul>
-      </div>
-      <div class="kart">
-        <h2>Uyarılar</h2>
-        <ul id="uyarilar" class="liste sik"></ul>
+        <p class="bos-durum" id="bekleyen-bos">Yanıt bekleyen mesaj yok.</p>
       </div>
     </div>
 
@@ -74,8 +60,19 @@
         <h2>Canlı EOG sinyali</h2>
         <div class="lejant"><i class="l-eog"></i>EOG (mV) <span id="lejant-gyro" class="gizli"><i class="l-gyro"></i>baş hareketi </span><i class="l-etiket"></i>yönerge</div>
       </div>
-      <canvas id="grafik" height="220"></canvas>
-      <p class="not">Grafik açıkken cihaz ham sinyali gönderir. Göz sağa/sola bakınca ve kırpınca sinyalde belirgin tepeler görünmeli.</p>
+      <div class="grafik-kap"><canvas id="grafik" class="grafik" data-yukseklik="260"></canvas></div>
+      <p class="not">Sağa bakınca çizgi yukarı, kırpınca aşağı sapmalı. Son 10 saniye gösterilir.</p>
+    </div>
+
+    <div class="izgara iki">
+      <div class="kart">
+        <h2>Son göz hareketleri</h2>
+        <ul id="olaylar" class="liste sik"></ul>
+      </div>
+      <div class="kart">
+        <h2>Uyarılar</h2>
+        <ul id="uyarilar" class="liste sik"></ul>
+      </div>
     </div>
   </section>
 
@@ -103,35 +100,63 @@
 
   <!-- ======================================================== VERİ & MODEL -->
   <section id="sekme-veri" class="sekme">
+    <div class="kart oturum-kart">
+      <div class="kart-bas">
+        <h2>Kalibrasyon ve veri toplama</h2>
+        <a href="#rehber-kalibrasyon" class="not" data-git="rehber-kalibrasyon">Ekranda ne çıkınca ne yapılır? →</a>
+      </div>
+      <p class="not" style="margin-top:0">Elektrotlar takılı olmalı. Cihaz "sola bak", "2 kez kırp" gibi yönergeler verir, sinyal otomatik
+        etiketlenir. <b>Kalibrasyon</b> sistemi kişiye uyarlar (~1 dk), <b>veri toplama</b> model eğitimi içindir (~3,5 dk).
+        Yönergeleri cihazın ekranından takip et; panel ~1 sn geç gösterir.</p>
+      <div class="satir">
+        <label>Denek adı <input id="kisi" type="text" maxlength="30" placeholder="ör. utku"></label>
+        <button id="kisi-kaydet" class="btn hayalet">Kaydet</button>
+        <span class="ayrac"></span>
+        <button class="btn mor" data-komut='{"k":"kalibrasyon"}'>Kalibrasyon başlat</button>
+        <label>Tekrar <select id="tekrar"><option>5</option><option selected>10</option><option>15</option></select></label>
+        <button id="veri-baslat" class="btn">Veri toplama başlat</button>
+        <button class="btn hayalet tehlike" data-komut='{"k":"iptal"}'>İptal</button>
+      </div>
+
+      <div id="oturum-kutu" class="oturum gizli">
+        <div class="oturum-ust">
+          <div class="yonerge-kutu">
+            <div id="oturum-ikon" class="yonerge-ikon">·</div>
+            <div>
+              <div class="oturum-tur" id="oturum-tur">Kalibrasyon</div>
+              <div class="oturum-yonerge" id="oturum-yonerge">—</div>
+              <div class="oturum-ipucu" id="oturum-ipucu"></div>
+            </div>
+          </div>
+          <div class="oturum-sayilar">
+            <div class="kutucuk bilgi"><span class="k-etiket">Adım</span><span class="k-deger" id="oturum-adim">—</span></div>
+            <div class="kutucuk bilgi"><span class="k-etiket">Süre</span><span class="k-deger" id="oturum-sure">—</span></div>
+            <div class="kutucuk bilgi"><span class="k-etiket">Örnek</span><span class="k-deger" id="oturum-ornek">—</span></div>
+          </div>
+        </div>
+        <div class="ilerleme"><div id="oturum-cubuk"></div></div>
+      </div>
+      <div id="son-oturum" class="sonuc-serit gizli"></div>
+
+      <div class="kart-bas" style="margin:18px 0 10px">
+        <h2>Sinyal</h2>
+        <div class="lejant"><i class="l-eog"></i>EOG (mV) <i class="l-etiket"></i>yönerge anı</div>
+      </div>
+      <div class="grafik-kap"><canvas id="grafik-oturum" class="grafik" data-yukseklik="230"></canvas></div>
+      <p class="not">Renkli bant: cihazın yönerge verdiği an (mavi sola, pembe sağa, mor çift kırp, sarı tek kırp, yeşil dinlen). Doğru yapılan hareket bandın içinde belirgin bir tepe olarak görünür.</p>
+
+      <h2 style="margin:20px 0 10px">Geçerli kalibrasyon</h2>
+      <div id="kal-izgara" class="kal-izgara"></div>
+      <div class="satir">
+        <button id="serbest" class="btn hayalet">Serbest kayıt başlat</button>
+        <span class="not" style="margin:0">Yönergesiz kayıt: günlük kullanımda doğal kırpmaları incelemek için.</span>
+      </div>
+    </div>
+
     <div class="izgara iki">
       <div class="kart">
-        <h2>Yönergeli oturum</h2>
-        <p class="not">Elektrotlar takılı olmalı. Denek ekrana bakar; cihaz "sola bak", "2 kez kırp" gibi yönergeler verir
-          ve sinyal otomatik etiketlenir. Kalibrasyon kişiye uyarlama içindir (~1 dk), veri toplama eğitim içindir (~3 dk).</p>
-        <div class="satir">
-          <label>Denek adı <input id="kisi" type="text" maxlength="30"></label>
-          <button id="kisi-kaydet" class="btn kucuk hayalet">Kaydet</button>
-        </div>
-        <div class="satir">
-          <button class="btn" data-komut='{"k":"kalibrasyon"}'>Kalibrasyon başlat</button>
-          <label>Tekrar <select id="tekrar"><option>5</option><option selected>10</option><option>15</option></select></label>
-          <button id="veri-baslat" class="btn">Veri toplama başlat</button>
-          <button class="btn hayalet" data-komut='{"k":"iptal"}'>İptal</button>
-        </div>
-        <div id="oturum-kutu" class="oturum gizli">
-          <div class="oturum-yonerge" id="oturum-yonerge">—</div>
-          <div class="ilerleme"><div id="oturum-cubuk"></div></div>
-          <div class="not" id="oturum-bilgi"></div>
-        </div>
-        <p class="not" id="son-oturum"></p>
-        <div class="satir">
-          <button id="serbest" class="btn hayalet">Serbest kayıt başlat</button>
-          <span class="not">Yönergesiz kayıt: günlük kullanımda doğal kırpmaları incelemek için.</span>
-        </div>
-      </div>
-      <div class="kart">
-        <h2>Modeli eğit</h2>
-        <p class="not">Kayıtlardan kural tabanlı, Random Forest ve 1D-CNN oturum, gün ve kişi bazlı testle karşılaştırılır;
+        <h2>Kendi modelimizi eğit</h2>
+        <p class="not" style="margin-top:0">Kayıtlardan kural tabanlı, Random Forest ve 1D-CNN oturum, gün ve kişi bazlı testle karşılaştırılır;
           en başarılısı <code>als/cihaz/include/model.h</code> dosyasına yazılır. Sonra PlatformIO'da cihaz projesini yükle.</p>
         <div class="satir">
           <label>Model <select id="egit-model"><option value="otomatik">En iyisini seç</option><option value="cnn">1D-CNN</option><option value="rf">Random Forest</option></select></label>
@@ -139,14 +164,13 @@
         </div>
         <pre id="egit-log" class="log gizli"></pre>
       </div>
-    </div>
 
     <div class="kart">
       <div class="kart-bas">
         <h2>Edge Impulse ile eğitim</h2>
         <a href="#rehber-ei" class="not" data-git="rehber-ei">Adım adım anlatım →</a>
       </div>
-      <p class="not">Kayıtlar Edge Impulse'a yüklenecek CSV dosyalarına çevrilir: cihazın kestiği 1,5 sn'lik pencerenin aynısı
+      <p class="not" style="margin-top:0">Kayıtlar Edge Impulse'a yüklenecek CSV dosyalarına çevrilir: cihazın kestiği 1,5 sn'lik pencerenin aynısı
         (150 örnek × eog, gyro). En son gün test için ayrılır. Sonra dosyaları Studio'da <b>Data acquisition → Upload data</b>
         ile yükle.</p>
       <div class="satir">
@@ -154,6 +178,7 @@
         <a class="btn hayalet" href="https://studio.edgeimpulse.com" target="_blank" rel="noopener">Edge Impulse Studio'yu aç</a>
       </div>
       <pre id="ei-sonuc" class="log gizli"></pre>
+    </div>
     </div>
 
     <div class="kart">

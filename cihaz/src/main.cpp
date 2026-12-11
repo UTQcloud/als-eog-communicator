@@ -849,7 +849,7 @@ static void durumYayinla() {
 }
 
 static void periyodik() {
-  static unsigned long sonMpu = 0, sonDurum = 0, sonOzet = 0, sonSessiz = 0, sonPil = 0;
+  static unsigned long sonMpu = 0, sonDurum = 0, sonOzet = 0, sonOzetGonderim = 0, sonSessiz = 0, sonPil = 0;
   static bool eskiSessiz = false;
   static char eskiOzet[440] = "";
   unsigned long simdi = millis();
@@ -875,7 +875,10 @@ static void periyodik() {
     sonOzet = simdi;
     char ozet[440];
     arayuzOzet(ozet, sizeof ozet);
-    if (strcmp(ozet, eskiOzet) != 0 || simdi - sonDurum >= DURUM_ARALIGI_MS) {
+    // Değişmese de 5 sn'de bir tekrar gönderilir: sunucu yeniden başlarsa panel aynası boş kalmasın.
+    // (Eskiden sonDurum'a bakılıyordu; o sayaç hemen aşağıda sıfırlandığı için tekrar neredeyse hiç gitmiyordu.)
+    if (strcmp(ozet, eskiOzet) != 0 || simdi - sonOzetGonderim >= DURUM_ARALIGI_MS) {
+      sonOzetGonderim = simdi;
       strlcpy(eskiOzet, ozet, sizeof eskiOzet);
       yayinla("ekran", ozet, true);
     }

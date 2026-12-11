@@ -70,16 +70,19 @@ function sekmeAc(ad) {
   if (ad === "mesajlar") mesajlarYenile();
   if (ad === "veri") { kayitlarYenile(); modelYenile(); ayarlarYukle(); }
   if (ad === "ayarlar") ayarlarYukle();
-  if (ad === "canli") requestAnimationFrame(grafikCiz);
+  requestAnimationFrame(grafikleriCiz);
 }
 document.querySelectorAll(".sekme-btn").forEach((b) => b.addEventListener("click", () => sekmeAc(b.dataset.sekme)));
 // "Adım adım anlatım →" gibi bağlantılar Rehber'deki ilgili bölümü açıp oraya kaydırır
-document.querySelectorAll("[data-git]").forEach((a) => a.addEventListener("click", (ev) => {
-  ev.preventDefault();
+function rehberAc(id) {
   sekmeAc("rehber");
-  const bolum = document.getElementById(a.dataset.git);
+  const bolum = document.getElementById(id);
   bolum.open = true;
   bolum.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+document.querySelectorAll("[data-git]").forEach((a) => a.addEventListener("click", (ev) => {
+  ev.preventDefault();
+  rehberAc(a.dataset.git);
 }));
 // Rehberdeki kod kutularının "Kopyala" düğmesi
 document.querySelectorAll(".kopyala").forEach((b) => b.addEventListener("click", async () => {
@@ -160,25 +163,32 @@ function durumCiz(o) {
     el("button", { class: "btn kucuk", onclick: () => geliyorum(m.id) }, "Geliyorum"))));
   $("#bekleyen-bos").classList.toggle("gizli", (o.onaysiz || []).length > 0);
 
-  // Cihaz durumu
-  const satirlar = [];
-  const ekle = (ad, deger, sinif = "") => satirlar.push(el("dt", {}, ad), el("dd", { class: sinif }, deger));
+  // Cihaz durumu: renkli kutucuklar (yeşil iyi, sarı dikkat, kırmızı sorun)
+  const kutular = [];
+  const kutu = (ad, deger, sinif = "", alt = "") => kutular.push(el("div", { class: "kutucuk " + sinif },
+    el("span", { class: "k-etiket" }, ad), el("span", { class: "k-deger", title: deger }, deger),
+    alt ? el("span", { class: "k-alt", title: alt }, alt) : null));
   if (o.bagli) {
-    ekle("Elektrot", d.elektrot ? "Temas var" : `TEMAS YOK${d.lo ? ` (LO${d.lo & 1 ? "+" : ""}${d.lo & 2 ? "−" : ""})` : ""}`, d.elektrot ? "iyi" : "kotu");
-    ekle("Tanıma", d.sinif === "model" ? `Yapay zekâ (${(d.model || "").toUpperCase()})` : "Kural tabanlı");
-    ekle("Kalibrasyon", d.kal?.gecerli ? `bakış ${d.kal.sakkad} mV, kırpma ${d.kal.kirpma} mV` : "yapılmadı", d.kal?.gecerli ? "" : "orta");
-    if (d.sic != null) ekle("Oda", `${d.sic} °C, nem %${d.nem}`);
-    ekle("Wi-Fi", d.rssi ? `${d.rssi} dBm` : "—", d.rssi < -80 ? "orta" : "");
-    ekle("Hoparlör", d.ses ? (d.sessiz ? "sessiz (anahtar)" : "açık") : "bulunamadı", d.ses ? "" : "orta");
-    if (d.mpu != null) ekle("Baş sensörü", d.mpu ? "var" : "bulunamadı", d.mpu ? "" : "orta");
-    if (d.blynk != null) ekle("Telefon (Blynk)", d.blynk > 0 ? "bağlı" : d.blynk === 0 ? "bağlanamadı" : "kapalı (token yok)",
-      d.blynk > 0 ? "iyi" : "orta");
-    if (d.pil != null) ekle("Pil", `${d.pil} V`, d.pil < 3.5 ? "kotu" : "");
-    ekle("Çalışma", sure(d.calisma));
+    const lo = d.lo ? `LO${d.lo & 1 ? "+" : ""}${d.lo & 2 ? "−" : ""}: kablo takılı değil ya da elektrot kalktı` : "";
+    kutu("Elektrot", d.elektrot ? "Temas var" : "Temas yok", d.elektrot ? "iyi" : "kotu", d.elektrot ? `sinyal ${d.sinyal} mV` : lo);
+    kutu("Tanıma", d.sinif === "model" ? "Yapay zekâ" : "Kural tabanlı", "bilgi",
+      d.sinif === "model" ? (d.model_bilgi || d.model || "") : "model kapalı");
+    kutu("Kalibrasyon", d.kal?.gecerli ? "Yapıldı" : "Yapılmadı", d.kal?.gecerli ? "iyi" : "orta",
+      d.kal?.gecerli ? `bakış ${d.kal.sakkad} · kırpma ${d.kal.kirpma} mV` : "Veri & Model → Kalibrasyon");
+    if (d.sic != null) kutu("Oda", `${d.sic} °C`, "", `nem %${d.nem}`);
+    kutu("Wi-Fi", d.rssi ? `${d.rssi} dBm` : "—", !d.rssi ? "" : d.rssi >= -67 ? "iyi" : d.rssi >= -78 ? "orta" : "kotu",
+      !d.rssi ? "" : d.rssi >= -67 ? "güçlü" : d.rssi >= -78 ? "orta: kayıtta boşluk olabilir" : "zayıf: modeme yaklaştır");
+    if (d.blynk != null) kutu("Telefon (Blynk)", d.blynk > 0 ? "Bağlı" : d.blynk === 0 ? "Bağlanamadı" : "Kapalı",
+      d.blynk > 0 ? "iyi" : "orta", d.blynk > 0 ? "bildirimler telefona gidiyor" : d.blynk === 0 ? "internet bağlantısı?" : "gizli.h'ta token yok");
+    kutu("Hoparlör", d.ses ? (d.sessiz ? "Sessiz" : "Açık") : "Bulunamadı", d.ses ? (d.sessiz ? "orta" : "iyi") : "orta",
+      d.ses ? (d.sessiz ? "sessiz anahtarı açık" : "DFPlayer hazır") : "SD kart / kablo?");
+    if (d.mpu != null) kutu("Baş sensörü", d.mpu ? "Var" : "Bulunamadı", d.mpu ? "iyi" : "orta");
+    if (d.pil != null) kutu("Pil", `${d.pil} V`, d.pil < 3.5 ? "kotu" : "iyi");
+    kutu("Çalışma", sure(d.calisma), "", d.kayip ? `${d.kayip} örnek kayboldu` : "kayıp yok");
   } else {
-    ekle("Durum", "Cihaz bağlı değil", "kotu");
+    kutu("Cihaz", "Bağlı değil", "kotu", o.son_gorulme != null ? `${sure(o.son_gorulme)} önce görüldü` : "kart açık mı, aynı ağda mı?");
   }
-  $("#cihaz-durum").replaceChildren(...satirlar);
+  $("#cihaz-durum").replaceChildren(...kutular);
   // Takılı olmayan sensörlerin (MPU6050, DHT11) panel öğeleri gizlenir (cihaz bu alanları hiç göndermez)
   $("#lejant-gyro").classList.toggle("gizli", !d.mpu);
   document.querySelectorAll(".sicaklik-ayar").forEach((l) => l.classList.toggle("gizli", d.sic == null));
@@ -192,9 +202,11 @@ function durumCiz(o) {
       el("span", { class: "metin" + (v.r ? " red" : "") }, `${ad} %${Math.round((v.g || 0) * 100)}`),
       el("span", { class: "not" }, v.r ? RED[v.r] || v.r : v.k));
   }));
+  if (!(o.olaylar || []).length) $("#olaylar").replaceChildren(el("li", { class: "bos-durum" },
+    !o.bagli ? "Cihaz bağlı değil." : d.elektrot === false ? "Elektrot teması yok: göz hareketleri dinlenmiyor." : "Henüz göz hareketi yok."));
   $("#uyarilar").replaceChildren(...(o.uyarilar || []).map((u) => el("li", {},
     el("span", { class: "zaman" }, u.zaman.slice(0, 5)), el("span", { class: "metin" }, u.metin))));
-  if (!(o.uyarilar || []).length) $("#uyarilar").replaceChildren(el("li", {}, el("span", { class: "not" }, "Uyarı yok.")));
+  if (!(o.uyarilar || []).length) $("#uyarilar").replaceChildren(el("li", { class: "bos-durum" }, "Uyarı yok."));
   // Telefona bildirim yolu yoksa hatırlat (Blynk cihazda, Telegram sunucuda; biri yeterli)
   if (o.bagli && !(d.blynk > 0) && !o.telegram?.ayarli) $("#uyarilar").append(el("li", {}, el("span", { class: "not" },
     "Telefona bildirim gitmiyor: Blynk bağlı değil, Telegram ayarlı değil (Rehber → 6).")));
@@ -213,8 +225,9 @@ async function durumYenile() {
 }
 
 // ------------------------------------------------------------ canlı sinyal grafiği
+// Sinyal hem Canlı sekmesinde hem Veri & Model'de (kalibrasyon sırasında) çizilir
 async function sinyalYenile() {
-  if (aktifSekme !== "canli" || document.hidden) return;
+  if (!["canli", "veri"].includes(aktifSekme) || document.hidden) return;
   try {
     const yeni = await api(`/api/sinyal?son=${sonN}`);
     if (yeni.length) {
@@ -223,59 +236,77 @@ async function sinyalYenile() {
       sonN = yeni[yeni.length - 1][0];
       if (sinyal.length > 1000) sinyal = sinyal.slice(-1000);
     }
-    grafikCiz();
+    grafikleriCiz();
   } catch (_) { /* sonraki turda */ }
 }
 
-function grafikCiz() {
-  const c = $("#grafik");
+const ETIKET = { L: ["sola bak", "#60a5fa"], R: ["sağa bak", "#f472b6"], C: ["çift kırp", "#a78bfa"],
+  T: ["tek kırp", "#fbbf24"], D: ["dinlen", "#4ade80"] };
+function grafikleriCiz() {
+  document.querySelectorAll("canvas.grafik").forEach((c) => { if (c.offsetParent) grafikCiz(c); });
+}
+function grafikCiz(c) {
   const oran = window.devicePixelRatio || 1;
-  const G = c.clientWidth, Y = 220;
-  if (c.width !== G * oran) { c.width = G * oran; c.height = Y * oran; }
+  const G = c.clientWidth, Y = +c.dataset.yukseklik || 240;
+  c.style.height = Y + "px";
+  if (c.width !== G * oran || c.height !== Y * oran) { c.width = G * oran; c.height = Y * oran; }
   const x = c.getContext("2d");
   x.setTransform(oran, 0, 0, oran, 0, 0);
   x.clearRect(0, 0, G, Y);
-  const stil = getComputedStyle(document.documentElement);
-  const renk = stil.getPropertyValue("--vurgu").trim(), soluk = stil.getPropertyValue("--soluk").trim();
-  x.font = "12px system-ui";
+  const renk = getComputedStyle(document.documentElement).getPropertyValue("--grafik-cizgi").trim() || "#5b9cff";
+  const soluk = "#8b9ab0";
+  x.font = "600 12px 'Segoe UI', system-ui";
   if (sinyal.length < 2) {
     x.fillStyle = soluk;
-    x.fillText(son?.bagli ? "Sinyal bekleniyor…" : "Cihaz bağlı değil", 12, 24);
+    x.textAlign = "center";
+    x.font = "600 14px 'Segoe UI', system-ui";
+    x.fillText(son?.bagli ? "Sinyal bekleniyor…" : "Cihaz bağlı değil", G / 2, Y / 2);
+    x.textAlign = "left";
     return;
   }
   const jiro = !!son?.durum?.mpu;          // baş hareketi şeridi sadece MPU6050 takılıyken çizilir
-  const N = 1000, ust = jiro ? Y * 0.78 : Y - 8;
+  const N = 1000, ust = jiro ? Y * 0.78 : Y;
   const e = sinyal.map((s) => s[1]);
   const sirali = [...e].sort((a, b) => a - b);
   const orta = sirali[Math.floor(sirali.length / 2)];
-  let yay = Math.max(150, ...e.map((v) => Math.abs(v - orta))) * 1.15;
+  const yay = Math.max(150, ...e.map((v) => Math.abs(v - orta))) * 1.15;
   const px = (i) => G - (sinyal.length - 1 - i) * (G / N);
-  const py = (v) => ust / 2 - (v - orta) / yay * (ust / 2 - 6);
-  // yönerge etiketleri (veri toplama sırasında)
+  const py = (v) => ust / 2 - (v - orta) / yay * (ust / 2 - 10);
+  // yönerge bantları (kalibrasyon / veri toplama sırasında cihazın etiketi)
   let i = 0;
   while (i < sinyal.length) {
     if (sinyal[i][3] === "-") { i++; continue; }
     let j = i;
     while (j < sinyal.length && sinyal[j][3] === sinyal[i][3]) j++;
-    x.fillStyle = "rgba(21,128,61,.15)";
+    const [ad, r] = ETIKET[sinyal[i][3]] || ["", "#4ade80"];
+    x.fillStyle = r + "22";
     x.fillRect(px(i), 0, px(j - 1) - px(i), Y);
-    x.fillStyle = "#15803d";
-    x.fillText({ L: "sola bak", R: "sağa bak", C: "çift kırp", T: "tek kırp", D: "dinlen" }[sinyal[i][3]] || "", px(i) + 4, 14);
+    x.fillStyle = r;
+    x.fillRect(px(i), 0, px(j - 1) - px(i), 3);
+    x.fillText(ad, px(i) + 5, 18);
     i = j;
   }
-  // ızgara: 1 sn aralık
-  x.strokeStyle = "rgba(127,127,127,.18)";
+  // ızgara: 1 sn aralık + orta çizgi
+  x.strokeStyle = "rgba(255,255,255,.06)";
   x.lineWidth = 1;
   for (let k = sinyal.length - 1; k >= 0; k--) {
     if (sinyal[k][0] % 100 === 0) { x.beginPath(); x.moveTo(px(k), 0); x.lineTo(px(k), Y); x.stroke(); }
   }
+  x.strokeStyle = "rgba(255,255,255,.12)";
+  x.setLineDash([4, 4]);
   x.beginPath(); x.moveTo(0, ust / 2); x.lineTo(G, ust / 2); x.stroke();
-  // EOG
+  x.setLineDash([]);
+  // EOG: parlak çizgi + altında hafif dolgu
+  const yol = new Path2D();
+  sinyal.forEach((s, k) => (k ? yol.lineTo(px(k), py(s[1])) : yol.moveTo(px(k), py(s[1]))));
+  x.save();
+  x.shadowColor = renk;
+  x.shadowBlur = 8;
   x.strokeStyle = renk;
-  x.lineWidth = 1.6;
-  x.beginPath();
-  sinyal.forEach((s, k) => (k ? x.lineTo(px(k), py(s[1])) : x.moveTo(px(k), py(s[1]))));
-  x.stroke();
+  x.lineWidth = 1.8;
+  x.lineJoin = "round";
+  x.stroke(yol);
+  x.restore();
   // jiroskop (alt şerit)
   if (jiro) {
     x.strokeStyle = "#e08a00";
@@ -286,10 +317,16 @@ function grafikCiz() {
       k ? x.lineTo(px(k), yy) : x.moveTo(px(k), yy);
     });
     x.stroke();
+    x.fillStyle = soluk;
+    x.fillText("baş hareketi", 8, Y - 6);
   }
+  // ölçek ve son değer
   x.fillStyle = soluk;
-  x.fillText(`${Math.round(orta)} mV ± ${Math.round(yay)}`, 8, ust - 6);
-  if (jiro) x.fillText("baş hareketi", 8, Y - 6);
+  x.fillText(`+${Math.round(yay)} mV`, 8, 34);
+  x.fillText(`−${Math.round(yay)} mV`, 8, ust - 8);
+  x.textAlign = "right";
+  x.fillText(`${Math.round(e[e.length - 1])} mV`, G - 8, ust - 8);
+  x.textAlign = "left";
 }
 
 // ------------------------------------------------------------ mesajlar
@@ -313,20 +350,65 @@ async function mesajlarYenile() {
 }
 
 // ------------------------------------------------------------ veri & model
+// Cihazın ekranındaki yönerge → büyük simge ve kısa açıklama
+const YONERGE = {
+  "SOLA BAK": ["◀", "Gözünü sola götür, hemen ortaya dön"],
+  "SAĞA BAK": ["▶", "Gözünü sağa götür, hemen ortaya dön"],
+  "2 KEZ KIRP": ["●●", "Hızlı kırp-kırp: arası 0,7 sn'den kısa"],
+  "1 KEZ KIRP": ["●", "Tek, normal bir kırpma"],
+  "DİNLEN": ["☺", "Gözler açık, ekrana normal bak"],
+  "ORTAYA BAK": ["◎", "Ortadaki noktaya bak"],
+  "HAZIR OL": ["◎", "Ortaya bak, yön birazdan çıkacak"],
+  "Hazırlanın": ["…", "Ekrana bak, birazdan başlıyor"],
+};
 function oturumCiz(o) {
-  const kutu = $("#oturum-kutu");
-  const e = o.ekran || {};
-  kutu.classList.toggle("gizli", !o.oturum);
+  const e = o.ekran || {}, d = o.durum || {};
+  $("#oturum-kutu").classList.toggle("gizli", !o.oturum);
   if (o.oturum) {
     const ot = e.oturum || {};
-    $("#oturum-yonerge").textContent = e.secili || "—";
+    const yon = e.secili || "—";
+    const [ikon, ipucu] = YONERGE[yon] || ["·", ""];
+    $("#oturum-ikon").textContent = ikon;
+    $("#oturum-ikon").classList.toggle("aktif", ot.faz === 2);       // 2 = yönerge anı (ölçülen kısım)
+    $("#oturum-tur").textContent = `${o.oturum.tur === "kalibrasyon" ? "Kalibrasyon" : "Veri toplama"} · ${o.oturum.kisi}`;
+    $("#oturum-yonerge").textContent = yon;
+    $("#oturum-ipucu").textContent = ipucu;
+    $("#oturum-adim").textContent = ot.toplam ? `${ot.sira}/${ot.toplam}` : "—";
+    $("#oturum-sure").textContent = sure(o.oturum.sure);
+    $("#oturum-ornek").textContent = o.oturum.ornek;
     $("#oturum-cubuk").style.width = ot.toplam ? `${Math.min(100, 100 * ot.sira / ot.toplam)}%` : "0";
-    $("#oturum-bilgi").textContent = `${o.oturum.tur === "kalibrasyon" ? "Kalibrasyon" : "Veri toplama"} · ${o.oturum.kisi} · ` +
-      `deneme ${ot.sira || 0}/${ot.toplam || o.oturum.deneme} · ${sure(o.oturum.sure)} · ${o.oturum.ornek} örnek kaydedildi`;
   }
-  const s = o.son_oturum;
-  $("#son-oturum").textContent = s ? `Son oturum: ${s.ad} — ${s.sonuc === "tamam" ? "tamamlandı" : s.sonuc}` +
-    (s.kal ? ` (bakış ${Math.round(s.kal.sakkad)} mV, kırpma ${Math.round(s.kal.kirpma)} mV)` : "") + (s.hata ? ` · ${s.hata}` : "") : "";
+  // Son oturumun sonucu (oturum sürerken gizli)
+  const s = o.son_oturum, ss = $("#son-oturum");
+  ss.classList.toggle("gizli", !s || !!o.oturum);
+  if (s && !o.oturum) {
+    const tamam = s.sonuc === "tamam", iptal = s.sonuc === "iptal";
+    ss.className = "sonuc-serit " + (tamam ? "iyi" : iptal ? "" : "kotu");
+    ss.replaceChildren(...[
+      el("b", {}, tamam ? "✓ Son oturum tamamlandı" : iptal ? "Son oturum iptal edildi" : "✗ Kalibrasyon tutmadı"),
+      el("span", { class: "not", style: "margin:0" }, s.ad),
+      s.kal ? el("span", {}, `bakış ${Math.round(s.kal.sakkad)} mV · kırpma ${Math.round(s.kal.kirpma)} mV`) : null,
+      s.hata ? el("span", {}, s.hata) : null,
+      !tamam && !iptal ? el("a", { href: "#rehber-sorun", class: "not", style: "margin:0",
+        onclick: (ev) => { ev.preventDefault(); rehberAc("rehber-sorun"); } }, "Neden olur? →") : null].filter(Boolean));
+  }
+  // Cihazdaki geçerli kalibrasyon
+  const k = d.kal, kutular = [];
+  const kutu = (ad, deger, sinif = "", alt = "") => kutular.push(el("div", { class: "kutucuk " + sinif },
+    el("span", { class: "k-etiket" }, ad), el("span", { class: "k-deger" }, deger), alt ? el("span", { class: "k-alt" }, alt) : ""));
+  if (!o.bagli || !k) kutu("Durum", "Cihaz bağlı değil", "kotu");
+  else {
+    kutu("Durum", k.gecerli ? "Kişiye uyarlandı" : "Varsayılan", k.gecerli ? "iyi" : "orta", k.gecerli ? "" : "kalibrasyon yap");
+    kutu("Bakış genliği", `${k.sakkad} mV`, "bilgi", "sağa/sola bakışın büyüklüğü");
+    kutu("Kırpma genliği", `${k.kirpma} mV`, "bilgi");
+    const sg = k.gurultu ? k.sakkad / k.gurultu : 0;
+    kutu("Sinyal / gürültü", sg ? `${sg.toFixed(0)}×` : "—", sg >= 15 ? "iyi" : sg >= 6 ? "orta" : "kotu",
+      `gürültü ${k.gurultu} mV` + (sg && sg < 6 ? " · elektrot temasını kontrol et" : ""));
+    const asagi = k.yon * k.isaret < 0;       // ham sinyalde kırpmanın yönü
+    kutu("Kırpma yönü", asagi ? "Aşağı" : "Yukarı", asagi ? "iyi" : "orta", asagi ? "elektrotlar doğru" : "elektrotlar aynalanmış olabilir");
+    if (d.esik) kutu("Tespit eşiği", `${d.esik} mV`, "", "bunun altındaki hareketler yok sayılır");
+  }
+  $("#kal-izgara").replaceChildren(...kutular);
   $("#serbest").textContent = o.serbest ? `Serbest kaydı durdur (${o.serbest.ornek} örnek)` : "Serbest kayıt başlat";
   $("#serbest").onclick = async () => { await api("/api/serbest", { acik: !o.serbest }); durumYenile(); kayitlarYenile(); };
 }
@@ -493,4 +575,4 @@ setInterval(sinyalYenile, 250);
 setInterval(() => { if (aktifSekme === "mesajlar") mesajlarYenile(); }, 5000);
 setInterval(telegramYenile, 3000);
 setInterval(() => { if (aktifSekme === "veri") { kayitlarYenile(); modelYenile(); } }, 3000);
-window.addEventListener("resize", grafikCiz);
+window.addEventListener("resize", grafikleriCiz);
