@@ -4,7 +4,8 @@ Göz hareketiyle (EOG) iletişim: **sola/sağa bakış** menüde gezer, **çift 
 **Blynk** ile bakıcının telefonuna ve MQTT ile bilgisayardaki panele gider. Tanımayı ESP32 üzerindeki 1D-CNN yapar.
 
 - [KURULUM.html](KURULUM.html): bağlantı şeması, elektrot yerleri, kurulum, kullanım, sorun giderme (indirip tarayıcıda aç)
-- [MIMARI.md](MIMARI.md): katmanlar, veri akışı, Edge Impulse ve Blynk (rapordaki mimari şeması buradan)
+- **[KALAN_ISLER.md](KALAN_ISLER.md): yapılacaklar listesi (buradan devam)**
+- [MIMARI.md](MIMARI.md): katmanlar, donanım, yazılım, iletişim, model eğitimi (rapordaki mimari şeması buradan)
 - [NOTLAR.md](NOTLAR.md): dosyalar, kararların nedenleri
 
 > **GÜVENLİK:** Elektrotlar yüzdeyken kart prize bağlı hiçbir şeye (bilgisayar, telefon şarjı) bağlı olmamalı. Pil ya da
@@ -18,7 +19,7 @@ Göz hareketiyle (EOG) iletişim: **sola/sağa bakış** menüde gezer, **çift 
 | Kalibrasyon (sesli yönergeli) | Çalışıyor: bakış 138 mV, kırpma 72 mV, gürültü 8 mV |
 | Cihazdaki model | 1D-CNN, int8. Oturum bazlı testte CNN %96,1 · Random Forest %92,2 · kural %89,3 |
 | Sunucu, panel, kayıt, eğitim hattı | Çalışıyor, 28 otomatik test geçiyor; oturum, gün ve kişi bazlı test var |
-| Bakıcı bildirimi: Blynk | Kod hazır (`cihaz/src/bulut.cpp`), Blynk Console'da şablon, olaylar, pano ve "ALS Cihaz 1" kurulu (Numan'ın hesabı). **Karta yüklenmedi:** karttaki yazılım hâlâ Blynk'siz eski sürüm |
+| Bakıcı bildirimi: Blynk | Kod hazır (`cihaz/src/bulut.cpp`), Blynk Console'da şablon, olaylar, pano ve "ALS Cihaz 1" kurulu (Numan'ın hesabı). Karta yüklendi, 11 Aralık'ta `blynk:bagli`. **Telefona bildirim henüz denenmedi** |
 | Edge Impulse | Veri aktarma (`sunucu/ei_aktar.py`) ve cihazdaki `MODEL_TURU 3` hazır; Studio'da proje açılmadı (bkz. 9. iş) |
 | Telegram (eski yol, isteğe bağlı) | Sunucu kodu hazır, sahte sunucuyla denendi; gerçek botla denenmedi |
 
