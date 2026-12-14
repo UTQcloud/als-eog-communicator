@@ -28,7 +28,7 @@ ARA_SAKIN = 8
 GYRO_OLCEK = 100.0
 
 # Cihazdaki karar kuralları (ayarlar.h ile aynı)
-MIN_GUVEN = 0.60
+MIN_GUVEN = 0.93
 GYRO_ESIK = 60.0
 DONUS_ORNEK = 80
 

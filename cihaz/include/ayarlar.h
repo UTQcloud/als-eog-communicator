@@ -73,7 +73,7 @@
 #define DHT_TIPI       DHT11
 
 // ================================================================ Tanıma
-#define MIN_GUVEN        0.60f  // modelin bundan düşük güvenli kararları "dinlenme" sayılır
+#define MIN_GUVEN        0.93f  // modelin bundan düşük güvenli kararları "dinlenme" sayılır (yanlış tanıma az olsun diye yüksek)
 #define GYRO_ESIK        60.0f  // °/s (MPU_VAR 1 ise): pencere içinde baş bundan hızlı döndüyse hareket yok sayılır
 // Göz ortaya dönerken ters yöne bakış gibi sinyal üretir. Bakış penceresi bittikten (bakıştan ~1.2 sn sonra)
 // 0.8 sn içinde gelen ters yönlü "bakış" bu geri dönüştür, yok sayılır.
