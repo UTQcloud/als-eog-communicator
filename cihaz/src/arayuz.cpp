@@ -907,7 +907,9 @@ static void denemeBitti() {
     if (ot.nGur < 8) ot.gurT[ot.nGur++] = eogGurbuzStd(otEylem, ot.eylemSay, otTmp);
     return;
   }
-  float p = eogIlkSapma(otEylem, 0, ot.eylemSay, 0.5f, &yer);
+  // Bakışta sadece ilk 1.5 sn: sonrasında göz merkeze dönerken ters yönde (bazen daha büyük) bir sapma olur
+  int son = (d == D_SOL || d == D_SAG) && ot.eylemSay > BAKIS_OLCUM ? BAKIS_OLCUM : ot.eylemSay;
+  float p = eogIlkSapma(otEylem, 0, son, 0.5f, &yer);
   if (d == D_SOL && ot.nSol < 16) ot.solT[ot.nSol++] = p;
   if (d == D_SAG && ot.nSag < 16) ot.sagT[ot.nSag++] = p;
   if ((d == D_CIFT || d == D_TEK) && ot.nKirp < 32) ot.kirpT[ot.nKirp++] = p;

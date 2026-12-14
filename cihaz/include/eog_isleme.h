@@ -20,6 +20,7 @@
 #define EOG_FS        100    // örnek/sn (cihazda 1 kHz ADC, 10'lu gruplar halinde 20 ms ortalama)
 #define PENCERE       150    // sınıflandırılan pencere: 1.5 sn
 #define ON_ORNEK      30     // pencerenin tetiklemeden önceki kısmı: 0.3 sn
+#define BAKIS_OLCUM   150    // kalibrasyonda sol/sağ genliği denemenin ilk 1.5 sn'sinden ölçülür (sonra göz merkeze döner, ters sinyal karışmasın)
 #define HALKA         64     // tetiklemeden önceki örnekleri tutan halka tampon (ON_ORNEK'ten büyük)
 #define OZ_SAYISI     18     // Random Forest için öznitelik sayısı
 #define SINIF_SAYISI  4

@@ -54,7 +54,7 @@
 #define OLED_VAR       1     // ekran yoksa 0 (her şey seri porta da yazılır)
 #define OLED_SH1106    0     // görüntü kaymış / kenarda karlı çizgi varsa ekran SH1106'dır: 1 yap
 #define SES_VAR        1     // DFPlayer Mini
-#define SES_SEVIYESI   30    // 0-30 (30 en yüksek). Ses çalarken kart kendini resetlerse besleme yetmiyordur: düşür
+#define SES_SEVIYESI   20    // 0-30 (30 en yüksek). Ses çalarken kart kendini resetlerse besleme yetmiyordur: düşür
 
 // ================================================================ Şimdilik takılmayan parçalar
 // Kodları hazır, şu an kapalı. Parçayı takınca ilgili _VAR'ı 1 yap (bağlantılar: KURULUM.html, bölüm 3).

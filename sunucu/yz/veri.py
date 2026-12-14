@@ -110,6 +110,8 @@ def kalibrasyon_kayittan(kayit, onceki=None):
         if et == "dinlen":
             gur.append(E.gurbuz_std(d))
             continue
+        if et in ("sol", "sag"):
+            d = d[:E.BAKIS_OLCUM]                     # merkeze dönüş sapması karışmasın
         p, _ = E.ilk_sapma(d, 0, len(d), 0.5)
         if et == "sol":
             sol.append(p)

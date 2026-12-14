@@ -20,6 +20,7 @@
 #include <ArduinoJson.h>
 #include <DFRobotDFPlayerMini.h>
 #include "esp_adc_cal.h"
+#include "esp_system.h"
 #include "sistem.h"
 #include "siniflandirici.h"
 #include "sesler.h"
@@ -600,6 +601,21 @@ static void akisEkle(long n, float x, float g, char y, uint8_t lo) {
   if (++akisSay >= 20) akisGonder();    // 0.2 sn'lik paketler
 }
 
+// Son açılışın sebebi. "gerilim_dustu" = besleme yetmedi (hoparlör/Wi-Fi akım çekince), "cokme" = yazılım hatası,
+// "bekci" = bir görev takıldı, "guc" = fişe takıldı/EN düğmesi/USB reset.
+static const char* acilisSebebi() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON: return "guc";
+    case ESP_RST_EXT: return "harici";
+    case ESP_RST_SW: return "yazilim";
+    case ESP_RST_PANIC: return "cokme";
+    case ESP_RST_INT_WDT: case ESP_RST_TASK_WDT: case ESP_RST_WDT: return "bekci";
+    case ESP_RST_BROWNOUT: return "gerilim_dustu";
+    case ESP_RST_DEEPSLEEP: return "uyku";
+    default: return "bilinmiyor";
+  }
+}
+
 // ================================================================ sinyal işleme ve tanıma
 void kalibrasyonUygula(const Kalibrasyon& yeni) {
   kal = yeni;
@@ -836,6 +852,7 @@ static void durumYayinla() {
   k["yon"] = (int)kal.kirpmaYonu;
   d["esik"] = roundf(tespitEsigi(&tesp, &kal));
   d["calisma"] = millis() / 1000;
+  d["acilis"] = acilisSebebi();         // cihaz kendi kendine kapanıp açılıyorsa sebebi (güç / gerilim düşmesi / çökme)
   d["kayip"] = (uint32_t)kayipOrnek;
   d["ses"] = dfVar;
   d["blynk"] = BULUT_VAR ? (bulutBagli() ? 1 : 0) : -1;   // -1: gizli.h'ta token yok (panel "kapalı" yazar)
@@ -894,6 +911,7 @@ void setup() {
   Serial.begin(115200);
   delay(200);
   Serial.println("\n=== ALS goz iletisim cihazi ===");
+  Serial.printf("Acilis sebebi: %s\n", acilisSebebi());
 
   tercihler.begin("als", false);
   kalibrasyonVarsayilan(&kal);
@@ -956,6 +974,7 @@ void setup() {
                 siniflandirici ? "model" : "kural", kal.gecerli ? "var" : "yok");
   yardimYaz();
   bip(BIP_BITTI);
+  enableLoopWDT();   // loop 5 sn takılırsa cihaz donup kalmasın, yeniden başlasın (açılış sebebi "bekci" olur)
 }
 
 void loop() {

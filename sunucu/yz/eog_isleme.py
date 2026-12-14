@@ -12,6 +12,7 @@ import numpy as np
 
 EOG_FS = 100          # örnek/sn
 PENCERE = 150         # 1.5 sn
+BAKIS_OLCUM = 150     # kalibrasyonda sol/sağ genliği denemenin ilk 1.5 sn'sinden (sonra göz merkeze döner)
 ON_ORNEK = 30         # tetiklemeden önceki 0.3 sn
 HALKA = 64
 OZ_SAYISI = 18
