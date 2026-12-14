@@ -30,6 +30,12 @@ CREATE TABLE IF NOT EXISTS uyarilar (
     tur TEXT NOT NULL,
     metin TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS gunluk (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    zaman TEXT NOT NULL,
+    seviye TEXT NOT NULL,      -- iyi, kotu, orta, bilgi (paneldeki renk)
+    metin TEXT NOT NULL        -- cihaz bağlandı/koptu, yeniden başladı (sebebiyle), Wi-Fi, elektrot, oturum...
+);
 CREATE TABLE IF NOT EXISTS kayitlar (
     ad TEXT PRIMARY KEY,       -- dosya adı (uzantısız)
     kisi TEXT,
@@ -117,6 +123,13 @@ class Veritabani:
 
     def uyarilar(self, limit=20):
         return self._oku("SELECT * FROM uyarilar ORDER BY id DESC LIMIT ?", (limit,))
+
+    # ---------------------------------------------------------- cihaz günlüğü
+    def gunluk_ekle(self, seviye, metin):
+        return self._yaz("INSERT INTO gunluk (zaman, seviye, metin) VALUES (?,?,?)", (simdi(), seviye, metin))
+
+    def gunluk(self, limit=200):
+        return self._oku("SELECT * FROM gunluk ORDER BY id DESC LIMIT ?", (limit,))
 
     # ---------------------------------------------------------- kayıtlar
     def kayit_baslat(self, ad, kisi, tur):

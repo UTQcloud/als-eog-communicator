@@ -184,7 +184,8 @@ function durumCiz(o) {
       d.ses ? (d.sessiz ? "sessiz anahtarı açık" : "DFPlayer hazır") : "SD kart / kablo?");
     if (d.mpu != null) kutu("Baş sensörü", d.mpu ? "Var" : "Bulunamadı", d.mpu ? "iyi" : "orta");
     if (d.pil != null) kutu("Pil", `${d.pil} V`, d.pil < 3.5 ? "kotu" : "iyi");
-    kutu("Çalışma", sure(d.calisma), "", d.kayip ? `${d.kayip} örnek kayboldu` : "kayıp yok");
+    kutu("Çalışma", sure(d.calisma), ["gerilim_dustu", "cokme", "bekci"].includes(d.acilis) ? "kotu" : "",
+      `açılış: ${ACILIS_KISA[d.acilis] || d.acilis || "?"}` + (d.kayip ? ` · ${d.kayip} örnek kayboldu` : ""));
   } else {
     kutu("Cihaz", "Bağlı değil", "kotu", o.son_gorulme != null ? `${sure(o.son_gorulme)} önce görüldü` : "kart açık mı, aynı ağda mı?");
   }
@@ -219,8 +220,33 @@ function durumCiz(o) {
   bd.className = "sonuc-serit " + bdurum[0];
   bd.textContent = bdurum[1];
 
+  if (!gunlukTumu) gunlukCiz(o.gunluk || [], false);
   oturumCiz(o);
 }
+
+// ------------------------------------------------------------ cihaz günlüğü
+const ACILIS_KISA = { guc: "güç / reset / yükleme", gerilim_dustu: "gerilim düştü", cokme: "yazılım çöktü",
+  bekci: "görev takıldı", yazilim: "yazılım", harici: "reset / yükleme", uyku: "uyku" };
+let gunlukTumu = null;         // "Tüm geçmiş" açıksa veritabanındaki liste
+function gunlukCiz(liste, tarihli) {
+  const ul = $("#gunluk");
+  ul.replaceChildren(...liste.map((g) => el("li", { class: g.seviye === "kotu" ? "kotu" : "" },
+    el("span", { class: "nokta " + g.seviye }),
+    el("span", { class: "zaman" }, tarihli ? g.zaman.replace("T", " ").slice(5, 16) : g.zaman),
+    el("span", { class: "metin" }, g.metin))));
+  if (!liste.length) ul.replaceChildren(el("li", { class: "bos-durum" }, "Henüz kayıt yok."));
+}
+$("#gunluk-tumu").addEventListener("click", async () => {
+  if (gunlukTumu) {
+    gunlukTumu = null;
+    $("#gunluk-tumu").textContent = "Tüm geçmiş";
+    gunlukCiz(son?.gunluk || [], false);
+    return;
+  }
+  gunlukTumu = await api("/api/gunluk?limit=300");
+  $("#gunluk-tumu").textContent = "Son olaylar";
+  gunlukCiz(gunlukTumu, true);
+});
 
 async function durumYenile() {
   try {
@@ -435,21 +461,326 @@ async function kayitlarYenile() {
       const et = r.bilgi?.etiketli_ornek || {};
       toplam += r.ornek || 0;
       const etMetin = Object.entries(et).map(([a, n]) => `${a} ${Math.round(n / 100)}s`).join(", ");
-      return el("tr", {},
+      return el("tr", { class: kg?.v.ad === r.ad ? "secili" : "" },
         el("td", {}, r.ad), el("td", {}, r.kisi || ""), el("td", {}, r.tur || ""),
         el("td", {}, (r.baslangic || "").replace("T", " ").slice(5, 16)),
         el("td", { class: "sayi" }, sure(Math.round((r.ornek || 0) / 100))),
         el("td", {}, etMetin || "—"),
         el("td", { class: r.durum === "tamam" ? "iyi" : r.durum === "kayitta" ? "orta" : "" }, r.durum || ""),
-        el("td", {}, el("button", { class: "btn kucuk hayalet tehlike", onclick: async () => {
-          if (!confirm(`${r.ad} silinsin mi?`)) return;
-          await api(`/api/kayitlar/${encodeURIComponent(r.ad)}`, undefined, "DELETE");
-          kayitlarYenile();
-        } }, "Sil")));
+        el("td", {}, el("button", { class: "btn kucuk", onclick: () => kayitGoster(r.ad) }, "Göster"),
+          el("button", { class: "btn kucuk hayalet tehlike", onclick: async () => {
+            if (!confirm(`${r.ad} silinsin mi? (dosyası da silinir, geri alınamaz)`)) return;
+            await api(`/api/kayitlar/${encodeURIComponent(r.ad)}`, undefined, "DELETE");
+            if (kg?.v.ad === r.ad) $("#kg-kapat").click();
+            kayitlarYenile();
+          } }, "Sil")));
     }));
     $("#kayit-ozet").textContent = k.length ? ` — ${k.length} kayıt, toplam ${sure(Math.round(toplam / 100))}` : " — henüz kayıt yok";
   } catch (_) { /* sonra */ }
 }
+
+// ------------------------------------------------------------ kayıt görüntüleyici
+// Bir kaydın tamamı (üstte), seçili bölümü (ortada, yakınlaştırılabilir) ve deneme deneme kalibrasyon ölçümleri
+const ET = { sol: ["Sola bak", "#60a5fa"], sag: ["Sağa bak", "#f472b6"], cift: ["Çift kırp", "#a78bfa"],
+  tek: ["Tek kırp", "#fbbf24"], dinlen: ["Dinlen", "#4ade80"] };
+const ET_SIRA = ["sol", "sag", "cift", "tek", "dinlen"];
+const SOLUK = "#8b9ab0", KIRMIZI = "#f87171", YESIL = "#4ade80";
+let kg = null;                 // { v: sunucu cevabı, bas, gen (penceredeki örnek), secili, tuvaller }
+
+function tuvalHazirla(c) {
+  const oran = window.devicePixelRatio || 1;
+  const G = c.clientWidth, Y = +c.dataset.yukseklik || 200;
+  c.style.height = Y + "px";
+  if (c.width !== G * oran || c.height !== Y * oran) { c.width = G * oran; c.height = Y * oran; }
+  const x = c.getContext("2d");
+  x.setTransform(oran, 0, 0, oran, 0, 0);
+  x.clearRect(0, 0, G, Y);
+  x.font = "600 11.5px 'Segoe UI', system-ui";
+  return [x, G, Y];
+}
+const ortanca = (a) => { if (!a.length) return 0; const s = [...a].sort((p, q) => p - q); return s[Math.floor(s.length / 2)]; };
+function beklenenIsaret(et) {
+  const k = kg.v.kal || kg.v.meta?.cihaz_kalibrasyonu;
+  if (!k) return 0;
+  const i = k.isaret || 1;
+  return et === "sol" ? -i : et === "sag" ? i : (et === "cift" || et === "tek") ? (k.yon || 1) * i : 0;
+}
+const tersMi = (d) => d.tepe != null && beklenenIsaret(d.et) !== 0 && Math.sign(d.tepe) !== beklenenIsaret(d.et);
+
+async function kayitGoster(ad) {
+  $("#kg-kart").classList.remove("gizli");
+  $("#kg-baslik").textContent = ad;
+  $("#kg-alt").textContent = "yükleniyor…";
+  try {
+    const v = await api(`/api/kayitlar/${encodeURIComponent(ad)}/gorunum`);
+    kg = { v, bas: 0, gen: Math.min(v.eog.length, 2000), secili: -1, tuvaller: [] };
+    kgOzet();
+    kgDenemeler();
+    kgCiz();
+    kayitlarYenile();
+    $("#kg-kart").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (e) {
+    $("#kg-alt").textContent = "Açılamadı: " + e.message;
+  }
+}
+$("#kg-kapat").addEventListener("click", () => { kg = null; $("#kg-kart").classList.add("gizli"); kayitlarYenile(); });
+
+function kgOzet() {
+  const { v } = kg, m = v.meta || {};
+  $("#kg-alt").textContent = ` ${m.kisi || ""} · ${m.tur || ""} · ${(m.baslangic || "").replace("T", " ").slice(0, 16)}`;
+  const cihaz = m.sonuc === "tamam" ? "✓ Oturum başarılı" : m.sonuc === "kalibrasyon_hatasi" ? `✗ Cihaz: ${m.hata || "kalibrasyon tutmadı"}`
+    : m.sonuc === "iptal" ? "Oturum iptal edildi" : m.sonuc ? m.sonuc : "Kayıt sürüyor / sonuç yok";
+  const yeni = v.kal ? `bugünkü yöntemle yeniden hesap: ✓ bakış ${Math.round(v.kal.sakkad)} mV, kırpma ${Math.round(v.kal.kirpma)} mV`
+    : `bugünkü yöntemle yeniden hesap: ✗ ${v.kal_hata}`;
+  const s = $("#kg-sonuc");
+  s.className = "sonuc-serit " + (v.kal ? "iyi" : "kotu");
+  s.replaceChildren(el("b", {}, cihaz), document.createTextNode(" — " + yeni));
+
+  const kutular = [];
+  const kutu = (ad, deger, sinif = "", alt = "") => kutular.push(el("div", { class: "kutucuk " + sinif },
+    el("span", { class: "k-etiket" }, ad), el("span", { class: "k-deger" }, deger), alt ? el("span", { class: "k-alt" }, alt) : null));
+  const deneme = v.denemeler.filter((d) => d.et !== "dinlen");
+  const ters = deneme.filter(tersMi).length;
+  kutu("Süre", sure(Math.round(v.eog.length / 100)), "bilgi", `${deneme.length} deneme`);
+  const ko = v.kopuk_orani * 100;
+  kutu("Elektrot kopuk", `%${ko.toFixed(1)}`, ko < 2 ? "iyi" : ko < 10 ? "orta" : "kotu", v.bosluk ? `${v.bosluk} Wi-Fi boşluğu` : "Wi-Fi boşluğu yok");
+  const gur = v.kal?.gurultu ?? ortanca(v.denemeler.filter((d) => d.et === "dinlen").map((d) => d.gurultu));
+  kutu("Gürültü (dinlenme)", `${gur.toFixed(1)} mV`, gur < 15 ? "iyi" : gur < 30 ? "orta" : "kotu", "düşük olmalı");
+  if (v.kal) {
+    const so = v.kal.sakkad / Math.max(v.kal.gurultu, 1);
+    kutu("Bakış genliği", `${Math.round(v.kal.sakkad)} mV`, so >= 6 ? "iyi" : so >= 4 ? "orta" : "kotu", `sinyal/gürültü ${so.toFixed(1)} (≥4 gerekli)`);
+    kutu("Kırpma", `${Math.round(v.kal.kirpma)} mV`, "bilgi", v.kal.yon * v.kal.isaret > 0 ? "yukarı sapıyor" : "aşağı sapıyor");
+  }
+  kutu("Ters yönde ölçülen", `${ters} / ${deneme.length}`, ters === 0 ? "iyi" : ters <= 2 ? "orta" : "kotu", "kırmızı noktalar");
+  const c = m.cihaz_kalibrasyonu;
+  if (c) kutu("Cihazın kalibrasyonu", `${c.sakkad} / ${c.kirpma}`, "", `bakış / kırpma mV · gürültü ${c.gurultu}`);
+  $("#kg-ozet").replaceChildren(...kutular);
+  $("#kg-lejant").replaceChildren(...ET_SIRA.filter((e) => v.bloklar.some((b) => b[2] === e)).map((e) =>
+    el("span", {}, el("i", { style: `background:${ET[e][1]}` }), ET[e][0])),
+    el("span", {}, el("i", { style: `background:${KIRMIZI}` }), "elektrot kopuk"));
+}
+
+function kgCiz() {
+  if (!kg) return;
+  const { v } = kg, N = v.eog.length;
+  if (!N) return;
+  const orta = ortanca(v.eog.filter((_, i) => i % 7 === 0));
+  // ---- genel bakış: her piksel sütununda min-max
+  {
+    const [x, G, Y] = tuvalHazirla($("#kg-genel"));
+    const sapma = v.eog.filter((_, i) => i % 5 === 0).map((e) => Math.abs(e - orta)).sort((a, b) => a - b);
+    const yay = Math.max(100, sapma[Math.floor(sapma.length * 0.995)] || 100) * 1.1;
+    const px = (i) => i / N * G, py = (e) => Y / 2 - (e - orta) / yay * (Y / 2 - 4);
+    for (const [a, b, et] of v.bloklar) { x.fillStyle = (ET[et]?.[1] || "#888") + "40"; x.fillRect(px(a), 0, Math.max(1, px(b) - px(a)), Y); }
+    for (const [a, b] of v.kopuk) { x.fillStyle = KIRMIZI + "66"; x.fillRect(px(a), Y - 6, Math.max(1, px(b) - px(a)), 6); }
+    x.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--grafik-cizgi").trim() || "#5b9cff";
+    x.lineWidth = 1;
+    x.beginPath();
+    for (let s = 0; s < G; s++) {
+      const a = Math.floor(s / G * N), b = Math.max(a + 1, Math.floor((s + 1) / G * N));
+      let mn = Infinity, mx = -Infinity;
+      for (let i = a; i < b && i < N; i++) { const e = v.eog[i]; if (e < mn) mn = e; if (e > mx) mx = e; }
+      x.moveTo(s + 0.5, py(mx)); x.lineTo(s + 0.5, py(mn) + 0.5);
+    }
+    x.stroke();
+    x.fillStyle = "rgba(255,255,255,.10)"; x.strokeStyle = "rgba(255,255,255,.85)"; x.lineWidth = 1.5;
+    x.fillRect(px(kg.bas), 0, px(kg.gen), Y); x.strokeRect(px(kg.bas) + 0.75, 0.75, Math.max(3, px(kg.gen) - 1.5), Y - 1.5);
+  }
+  // ---- seçili bölüm
+  {
+    const [x, G, Y] = tuvalHazirla($("#kg-detay"));
+    const b0 = kg.bas, b1 = Math.min(N, kg.bas + kg.gen), n = b1 - b0;
+    const parca = v.eog.slice(b0, b1);
+    const ort = ortanca(parca);
+    const yay = Math.max(150, ...parca.map((e) => Math.abs(e - ort))) * 1.12;
+    const ust = 22, alt = Y - 18, h = alt - ust;
+    const px = (i) => (i - b0) / n * G, py = (e) => ust + h / 2 - (e - ort) / yay * (h / 2);
+    for (const [a, b, et] of v.bloklar) {
+      if (b < b0 || a > b1) continue;
+      const r = ET[et]?.[1] || "#888";
+      x.fillStyle = r + "22"; x.fillRect(px(a), 0, px(b) - px(a), Y);
+      x.fillStyle = r; x.fillRect(px(a), 0, px(b) - px(a), 3);
+      if (px(b) - px(a) > 40) x.fillText(ET[et]?.[0] || et, Math.max(px(a), 0) + 5, 16);
+    }
+    for (const [a, b] of v.kopuk) {
+      if (b < b0 || a > b1) continue;
+      x.fillStyle = KIRMIZI + "33"; x.fillRect(px(a), ust, Math.max(2, px(b) - px(a)), h);
+      x.fillStyle = KIRMIZI; x.fillRect(px(a), alt - 3, Math.max(2, px(b) - px(a)), 3);
+    }
+    // ızgara: saniye çizgileri + zaman etiketleri
+    const adim = n > 6000 ? 1000 : n > 2500 ? 500 : n > 1000 ? 200 : 100;
+    x.strokeStyle = "rgba(255,255,255,.07)"; x.lineWidth = 1; x.fillStyle = SOLUK;
+    for (let t = Math.ceil(b0 / adim) * adim; t < b1; t += adim) {
+      x.beginPath(); x.moveTo(px(t), ust); x.lineTo(px(t), alt); x.stroke();
+      x.fillText(`${(t / 100).toFixed(adim < 100 ? 1 : 0)} s`, px(t) + 3, Y - 5);
+    }
+    x.strokeStyle = "rgba(255,255,255,.14)"; x.setLineDash([4, 4]);
+    x.beginPath(); x.moveTo(0, py(ort)); x.lineTo(G, py(ort)); x.stroke(); x.setLineDash([]);
+    // denemelerin ölçüm penceresi, tabanı ve tepesi
+    v.denemeler.forEach((d, k) => {
+      if (d.tepe == null || d.son < b0 || d.bas > b1) return;
+      const sec = k === kg.secili;
+      x.fillStyle = sec ? "rgba(255,255,255,.10)" : "rgba(255,255,255,.04)";
+      x.fillRect(px(d.bas), ust, px(d.bas + d.olcum) - px(d.bas), h);
+      x.strokeStyle = sec ? "#fff" : "rgba(255,255,255,.35)"; x.setLineDash([3, 3]);
+      x.beginPath(); x.moveTo(px(d.bas - v.once), py(d.taban)); x.lineTo(px(d.bas + d.olcum), py(d.taban)); x.stroke();
+      x.setLineDash([]);
+    });
+    // sinyal
+    const renk = getComputedStyle(document.documentElement).getPropertyValue("--grafik-cizgi").trim() || "#5b9cff";
+    x.save(); x.shadowColor = renk; x.shadowBlur = 6; x.strokeStyle = renk; x.lineWidth = 1.6; x.lineJoin = "round";
+    x.beginPath();
+    if (n > G * 2) {
+      for (let s = 0; s < G; s++) {
+        const a = b0 + Math.floor(s / G * n), b = Math.max(a + 1, b0 + Math.floor((s + 1) / G * n));
+        let mn = Infinity, mx = -Infinity;
+        for (let i = a; i < b && i < b1; i++) { const e = v.eog[i]; if (e < mn) mn = e; if (e > mx) mx = e; }
+        x.moveTo(s + 0.5, py(mx)); x.lineTo(s + 0.5, py(mn) + 0.5);
+      }
+    } else {
+      parca.forEach((e, i) => (i ? x.lineTo(px(b0 + i), py(e)) : x.moveTo(px(b0 + i), py(e))));
+    }
+    x.stroke(); x.restore();
+    v.denemeler.forEach((d, k) => {
+      if (d.tepe == null || d.son < b0 || d.bas > b1) return;
+      const xx = px(d.bas + d.yer), yy = py(d.taban + d.tepe), ters = tersMi(d);
+      x.fillStyle = ters ? KIRMIZI : YESIL;
+      x.beginPath(); x.arc(xx, yy, k === kg.secili ? 6 : 4.5, 0, 7); x.fill();
+      x.strokeStyle = "#0008"; x.lineWidth = 1.5; x.stroke();
+      if (n < 4000) { x.fillStyle = ters ? KIRMIZI : "#d7e3f2"; x.fillText(`${d.tepe > 0 ? "+" : ""}${Math.round(d.tepe)}`, xx + 7, yy + (d.tepe > 0 ? -4 : 12)); }
+    });
+    x.fillStyle = SOLUK;
+    x.fillText(`±${Math.round(yay)} mV`, 8, ust + 12);
+    x.textAlign = "right";
+    x.fillText(`${(b0 / 100).toFixed(1)}–${(b1 / 100).toFixed(1)} s / ${(N / 100).toFixed(0)} s`, G - 8, ust + 12);
+    x.textAlign = "left";
+  }
+}
+
+function kgDenemeler() {
+  const { v } = kg;
+  kg.tuvaller = [];
+  const kartlar = ET_SIRA.map((et) => {
+    const grup = v.denemeler.map((d, k) => [d, k]).filter(([d]) => d.et === et);
+    if (!grup.length) return null;
+    const c = el("canvas", { class: "kg-canvas", "data-yukseklik": "170" });
+    kg.tuvaller.push([c, et, grup]);
+    const degerler = grup.map(([d]) => d.tepe ?? d.gurultu);
+    const ters = grup.filter(([d]) => tersMi(d)).length;
+    const baslik = et === "dinlen" ? `${grup.length} deneme · gürültü ortanca ${ortanca(degerler).toFixed(1)} mV`
+      : `${grup.length} deneme · ortanca ${Math.round(ortanca(degerler))} mV` + (ters ? ` · ${ters} ters` : "");
+    return el("div", { class: "kg-deneme" },
+      el("h3", {}, el("span", { style: `color:${ET[et][1]}` }, ET[et][0]), el("span", { class: "not" }, baslik)),
+      el("div", { class: "grafik-kap" }, c),
+      el("div", { class: "cipler" }, ...grup.map(([d, k]) => el("span", {
+        class: "cip " + (d.tepe == null ? "" : tersMi(d) ? "kotu" : beklenenIsaret(d.et) ? "iyi" : "") + (k === kg.secili ? " secili" : ""),
+        title: `${(d.bas / 100).toFixed(1)}. sn` + (d.kopuk ? ` · elektrot %${Math.round(d.kopuk * 100)} kopuk` : "") + " — tıkla: grafikte göster",
+        onclick: () => kgSec(k) }, d.tepe != null ? `${d.tepe > 0 ? "+" : ""}${Math.round(d.tepe)}` : `${d.gurultu}`))));
+  }).filter(Boolean);
+  $("#kg-denemeler").replaceChildren(...kartlar);
+  if (!kartlar.length) $("#kg-denemeler").replaceChildren(el("p", { class: "not" }, "Bu kayıtta yönergeli deneme yok (serbest kayıt)."));
+  requestAnimationFrame(kgDenemeleriCiz);
+}
+
+function kgDenemeleriCiz() {
+  if (!kg) return;
+  const { v } = kg;
+  for (const [c, et, grup] of kg.tuvaller) {
+    const [x, G, Y] = tuvalHazirla(c);
+    const once = v.once, uz = Math.min(400, Math.max(...grup.map(([d]) => d.son - d.bas)));
+    const egriler = grup.map(([d, k]) => [d, k, v.eog.slice(d.bas - once, d.bas + uz).map((e) => e - d.taban)]);
+    const yay = Math.max(80, ...egriler.flatMap(([, , e]) => e.map(Math.abs))) * 1.1;
+    const px = (i) => (i + once) / (uz + once) * G, py = (e) => Y / 2 - e / yay * (Y / 2 - 8);
+    const olcum = grup[0][0].olcum;
+    if (olcum) { x.fillStyle = "rgba(255,255,255,.06)"; x.fillRect(px(0), 0, px(olcum) - px(0), Y); }
+    x.strokeStyle = "rgba(255,255,255,.25)"; x.setLineDash([4, 4]);
+    x.beginPath(); x.moveTo(0, py(0)); x.lineTo(G, py(0)); x.moveTo(px(0), 0); x.lineTo(px(0), Y); x.stroke(); x.setLineDash([]);
+    x.fillStyle = SOLUK;
+    x.fillText("yönerge", px(0) + 4, Y - 6);
+    for (let t = 100; t < uz; t += 100) x.fillText(`${t / 100} s`, px(t) - 8, Y - 6);
+    const renk = ET[et][1];
+    for (const [d, k, e] of egriler) {
+      const sec = k === kg.secili;
+      x.strokeStyle = sec ? "#fff" : renk + (kg.secili >= 0 ? "55" : "aa");
+      x.lineWidth = sec ? 2.4 : 1.4;
+      x.beginPath();
+      e.forEach((val, i) => (i ? x.lineTo(px(i - once), py(val)) : x.moveTo(px(-once), py(val))));
+      x.stroke();
+    }
+    const tepeler = egriler.filter(([d]) => d.tepe != null);
+    if (tepeler.length) {
+      const o = ortanca(tepeler.map(([d]) => d.tepe));
+      x.strokeStyle = "#fff8"; x.setLineDash([2, 3]);
+      x.beginPath(); x.moveTo(px(0), py(o)); x.lineTo(G, py(o)); x.stroke(); x.setLineDash([]);
+      x.fillStyle = "#fffc"; x.textAlign = "right"; x.fillText(`ortanca ${o > 0 ? "+" : ""}${Math.round(o)}`, G - 6, py(o) + (o > 0 ? -5 : 13));
+      x.textAlign = "left";
+    }
+    for (const [d, k] of tepeler) {
+      x.fillStyle = tersMi(d) ? KIRMIZI : YESIL;
+      x.beginPath(); x.arc(px(d.yer), py(d.tepe), k === kg.secili ? 5.5 : 3.8, 0, 7); x.fill();
+      x.strokeStyle = "#0009"; x.lineWidth = 1.2; x.stroke();
+    }
+    x.fillStyle = SOLUK; x.fillText(`±${Math.round(yay)} mV`, 6, 14);
+  }
+}
+
+function kgSec(k) {
+  const d = kg.v.denemeler[k];
+  kg.secili = k;
+  kg.gen = Math.max(800, d.son - d.bas + 400);
+  kg.bas = Math.max(0, Math.min(kg.v.eog.length - kg.gen, d.bas - 200));
+  kgDenemeler();
+  kgCiz();
+  $("#kg-detay").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+// fareyle gezinme: üstteki genel bakışta tıkla/sürükle, ortadakinde sürükle, ikisinde de tekerlekle yakınlaştır
+(function () {
+  const genel = $("#kg-genel"), detay = $("#kg-detay");
+  const sinirla = () => {
+    const N = kg.v.eog.length;
+    kg.gen = Math.max(200, Math.min(N, Math.round(kg.gen)));
+    kg.bas = Math.max(0, Math.min(N - kg.gen, Math.round(kg.bas)));
+  };
+  const genelden = (ev) => {
+    const r = genel.getBoundingClientRect();
+    kg.bas = (ev.clientX - r.left) / r.width * kg.v.eog.length - kg.gen / 2;
+    sinirla(); kgCiz();
+  };
+  let surukle = null;
+  genel.addEventListener("pointerdown", (ev) => { if (!kg) return; genel.setPointerCapture(ev.pointerId); surukle = "genel"; genelden(ev); });
+  detay.addEventListener("pointerdown", (ev) => { if (!kg) return; detay.setPointerCapture(ev.pointerId); surukle = { x: ev.clientX, bas: kg.bas }; });
+  window.addEventListener("pointermove", (ev) => {
+    if (!kg || !surukle) return;
+    if (surukle === "genel") return genelden(ev);
+    kg.bas = surukle.bas - (ev.clientX - surukle.x) / detay.clientWidth * kg.gen;
+    sinirla(); kgCiz();
+  });
+  window.addEventListener("pointerup", () => { surukle = null; });
+  const yakinlastir = (kat) => {
+    if (!kg) return;
+    const merkez = kg.bas + kg.gen / 2;
+    kg.gen *= kat;
+    sinirla();
+    kg.bas = merkez - kg.gen / 2;
+    sinirla(); kgCiz();
+  };
+  $("#kg-yakin").addEventListener("click", () => yakinlastir(1 / 1.6));
+  $("#kg-uzak").addEventListener("click", () => yakinlastir(1.6));
+  $("#kg-tumu").addEventListener("click", () => yakinlastir(1e9));
+  // Tekerlek sayfayı kaydırsın; yakınlaştırma Ctrl + tekerlek ile (grafiğin üstünden geçerken sayfa takılmasın)
+  for (const c of [genel, detay]) c.addEventListener("wheel", (ev) => {
+    if (!kg || !ev.ctrlKey) return;
+    ev.preventDefault();
+    const r = c.getBoundingClientRect(), oran = (ev.clientX - r.left) / r.width;
+    const merkez = c === genel ? oran * kg.v.eog.length : kg.bas + oran * kg.gen;
+    const eski = kg.gen;
+    kg.gen *= ev.deltaY > 0 ? 1.3 : 1 / 1.3;
+    sinirla();
+    kg.bas = c === genel ? merkez - kg.gen / 2 : merkez - (merkez - kg.bas) * kg.gen / eski;
+    sinirla(); kgCiz();
+  }, { passive: false });
+})();
 
 const YONTEM = { kural: "Kural tabanlı", rf: "Random Forest (cihazdaki)", cnn: "1D-CNN (float32)", cnn_int8: "1D-CNN (int8, cihazdaki)" };
 // Sunucu JSON anahtarlarını alfabetik sıralıyor; tablolar rapor.md'deki sırayla görünsün (bilinmeyen anahtarlar sona)
@@ -543,4 +874,4 @@ setInterval(durumYenile, 1000);
 setInterval(sinyalYenile, 250);
 setInterval(() => { if (aktifSekme === "mesajlar") mesajlarYenile(); }, 5000);
 setInterval(() => { if (aktifSekme === "veri") { kayitlarYenile(); modelYenile(); } }, 3000);
-window.addEventListener("resize", grafikleriCiz);
+window.addEventListener("resize", () => { grafikleriCiz(); kgCiz(); kgDenemeleriCiz(); });

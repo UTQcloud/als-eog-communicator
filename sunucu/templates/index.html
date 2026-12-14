@@ -74,6 +74,15 @@
         <ul id="uyarilar" class="liste sik"></ul>
       </div>
     </div>
+
+    <div class="kart">
+      <div class="kart-bas">
+        <h2>Cihaz günlüğü</h2>
+        <button class="btn kucuk hayalet" id="gunluk-tumu">Tüm geçmiş</button>
+      </div>
+      <p class="not" style="margin:0 0 6px">Bağlanma / kopma, yeniden başlama (ve sebebi), Wi-Fi, Blynk, elektrot ve oturumlar.</p>
+      <ul id="gunluk" class="liste sik gunluk"></ul>
+    </div>
   </section>
 
   <!-- ======================================================== MESAJLAR -->
@@ -184,6 +193,26 @@
     <div class="kart">
       <h2>Son eğitim raporu</h2>
       <div id="rapor"><p class="not">Henüz eğitim yapılmadı.</p></div>
+    </div>
+
+    <div class="kart gizli" id="kg-kart">
+      <div class="kart-bas">
+        <div><h2 id="kg-baslik">Kayıt</h2><span class="not" id="kg-alt"></span></div>
+        <button class="btn kucuk hayalet" id="kg-kapat">Kapat</button>
+      </div>
+      <div id="kg-sonuc" class="sonuc-serit"></div>
+      <div id="kg-ozet" class="kal-izgara" style="margin:12px 0 16px"></div>
+
+      <div class="kg-bas"><b>Tüm kayıt</b><span class="not">Üstte tıkla / sürükle: o bölüm aşağıda büyür · alttakini sürükle: kaydır · Ctrl + tekerlek: yakınlaştır</span>
+        <span class="kg-yakin"><button class="btn kucuk hayalet" id="kg-uzak" title="Uzaklaştır">−</button><button class="btn kucuk hayalet" id="kg-yakin" title="Yakınlaştır">+</button><button class="btn kucuk hayalet" id="kg-tumu">Tümü</button></span></div>
+      <div class="grafik-kap"><canvas id="kg-genel" class="kg-canvas" data-yukseklik="80"></canvas></div>
+      <div class="grafik-kap" style="margin-top:8px"><canvas id="kg-detay" class="kg-canvas" data-yukseklik="280"></canvas></div>
+      <div class="lejant kg-lejant" id="kg-lejant"></div>
+
+      <div class="kg-bas" style="margin-top:20px"><b>Denemeler — kalibrasyonun gördüğü</b>
+        <span class="not">Her çizgi bir deneme (yönerge anından itibaren, taban sıfırlanmış). Nokta: ölçülen tepe.
+          Gölgeli alan: ölçüm penceresi (bakışta ilk 1.5 sn). Kırmızı nokta: beklenenin tersi yönde.</span></div>
+      <div id="kg-denemeler" class="kg-izgara"></div>
     </div>
 
     <div class="kart">

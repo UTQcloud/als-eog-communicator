@@ -27,10 +27,27 @@ from yz.sentetik import KARAKTER_ETIKET
 
 log = logging.getLogger("als.cihaz")
 
+# Cihazın bildirdiği son açılış sebebi → günlükte görünen açıklama ve renk
+ACILIS = {
+    # ESP32'de EN düğmesi ve yazılım yükleme de "güç açılışı" sayılır; kendiliğinden olduysa besleme çökmüştür
+    "guc": ("orta", "güç açılışı: fiş takıldı / reset düğmesi / yazılım yüklendi — kendiliğinden olduysa besleme çöktü"),
+    "gerilim_dustu": ("kotu", "gerilim düştü: besleme yetmedi (hoparlör / Wi-Fi akım çekti)"),
+    "cokme": ("kotu", "yazılım çöktü"),
+    "bekci": ("kotu", "bir görev takıldı (bekçi zamanlayıcısı)"),
+    "yazilim": ("bilgi", "yazılım kendini yeniden başlattı"),
+    "harici": ("bilgi", "reset düğmesi ya da yazılım yükleme"),
+    "uyku": ("bilgi", "uykudan uyandı"),
+}
+
 
 def dosya_adi(metin):
     tablo = str.maketrans("çğıöşüÇĞİÖŞÜ ", "cgiosuCGIOSU_")
     return re.sub(r"[^A-Za-z0-9_-]", "", metin.translate(tablo)) or "kisi"
+
+
+def sure_metni(sn):
+    sn = int(sn)
+    return f"{sn} sn" if sn < 60 else f"{sn // 60} dk" if sn < 3600 else f"{sn / 3600:.1f} sa"
 
 
 class _KayitYazici:
@@ -94,7 +111,11 @@ class CihazYoneticisi:
         self.uyari_bayrak = {}
         self.son_uyarilar = collections.deque(maxlen=10)
         self.acil_bildirim = {}               # mesaj_id → (son bildirim zamanı, adet)
+        self.son_gunluk = collections.deque(maxlen=40)
+        self.haber_yok = False                # 15 sn'dir cihazdan mesaj gelmedi (günlüğe bir kez yazılır)
+        self.son_kayip_yazim = 0.0
         self.mqtt_bagli = False
+        self.gunluk("bilgi", "Sunucu başladı")
         self.istemci = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="als-panel")
         self.istemci.username_pw_set(ayarlar.PANEL_MQTT_KULLANICI, ayarlar.PANEL_MQTT_SIFRESI)
         self.istemci.on_connect = self._baglandi
@@ -129,12 +150,20 @@ class CihazYoneticisi:
         try:
             metin = msg.payload.decode("utf-8", errors="replace")
             if alt == "baglanti":
-                self.baglanti = metin.strip()
-                if self.baglanti == "1":
+                yeni, eski = metin.strip(), self.baglanti
+                self.baglanti = yeni
+                if yeni == "1":
                     self.son_gorulme = time.time()
+                    if eski != "1":
+                        self.gunluk("iyi", "Cihaz bağlandı (Wi-Fi + MQTT)")
+                elif yeni == "0" and eski != "0":
+                    self.gunluk("kotu", "Cihazın bağlantısı koptu: Wi-Fi gitti ya da kart kapandı/yeniden başladı")
                 return
             veri = json.loads(metin) if metin else {}
             self.son_gorulme = time.time()
+            if self.haber_yok:
+                self.haber_yok = False
+                self.gunluk("iyi", "Cihazdan yeniden haber geliyor")
             isleyici = getattr(self, "_" + alt, None)
             if isleyici:
                 isleyici(veri)
@@ -142,7 +171,46 @@ class CihazYoneticisi:
             log.exception("Cihaz mesaji islenemedi (%s)", msg.topic)
 
     def _durum(self, v):
+        eski = self.durum
         self.durum, self.durum_zaman = v, time.time()
+        self._durum_gunlugu(eski, v)
+
+    def _durum_gunlugu(self, e, v):
+        """Durumdaki değişiklikleri (yeniden başlama, Wi-Fi, Blynk, elektrot, hoparlör) günlüğe yazar."""
+        sebep = v.get("acilis")
+        seviye, aciklama = ACILIS.get(sebep, ("orta", sebep or "bilinmiyor"))
+        cal = v.get("calisma")
+        if not e:
+            if cal is not None:                # sunucu yeni açıldı: cihaz yakın zamanda açıldıysa sebebi önemli
+                self.gunluk(seviye if cal < 600 else "bilgi", f"Cihaz {sure_metni(cal)} önce açılmış — son açılış: {aciklama}")
+        elif cal is not None and e.get("calisma") is not None and cal < e["calisma"]:
+            self.gunluk(seviye, f"Cihaz YENİDEN BAŞLADI — sebep: {aciklama}")
+            return                             # açılışta diğer alanlar sıfırdan gelir, ayrıca yazma
+        if not e:
+            return
+        r, er = v.get("rssi"), e.get("rssi")
+        if r and er:
+            if r < -78 <= er:
+                self.gunluk("orta", f"Wi-Fi zayıfladı ({r} dBm): kayıtta boşluk olabilir")
+            elif er < -78 <= r - 3:
+                self.gunluk("iyi", f"Wi-Fi düzeldi ({r} dBm)")
+        if v.get("blynk") != e.get("blynk") and v.get("blynk") is not None and e.get("blynk") is not None:
+            self.gunluk("iyi" if v["blynk"] > 0 else "kotu",
+                        "Blynk bağlandı: telefon bildirimleri çalışıyor" if v["blynk"] > 0 else
+                        "Blynk bağlantısı koptu: telefona bildirim gitmiyor")
+        if v.get("elektrot") is not None and e.get("elektrot") is not None and v["elektrot"] != e["elektrot"]:
+            if v["elektrot"]:
+                self.gunluk("iyi", "Elektrot teması geldi")
+            else:
+                lo = v.get("lo") or 0
+                uc = ("LO+ " if lo & 1 else "") + ("LO− " if lo & 2 else "")
+                self.gunluk("orta", f"Elektrot teması kesildi {('(' + uc.strip() + ')') if uc else ''}".strip())
+        if v.get("ses") is False and e.get("ses") is True:
+            self.gunluk("orta", "Hoparlör (DFPlayer) yanıt vermiyor")
+        k, ek = v.get("kayip") or 0, e.get("kayip") or 0
+        if k > ek and time.time() - self.son_kayip_yazim > 60:
+            self.son_kayip_yazim = time.time()
+            self.gunluk("orta", f"Wi-Fi: {k - ek} örnek gönderilemedi (toplam {k})")
 
     def _ekran(self, v):
         self.ekran = v
@@ -193,6 +261,7 @@ class CihazYoneticisi:
                 self.oturum_bilgi = dict(ad=self.oturum.ad, tur=v.get("tur"), deneme=v.get("deneme"), ornek=0,
                                          kisi=kisi, baslangic=time.time())
                 self.db.kayit_baslat(self.oturum.ad, kisi, v.get("tur"))
+                self.gunluk("bilgi", f"{'Kalibrasyon' if v.get('tur') == 'kalibrasyon' else 'Veri toplama'} başladı ({kisi})")
                 log.info("Oturum basladi: %s", self.oturum.ad)
             elif durum in ("bitti", "iptal") and self.oturum and v.get("id") == self.oturum.oturum_id:
                 self._oturum_kapat("tamam" if durum == "bitti" and v.get("basari") else
@@ -204,6 +273,13 @@ class CihazYoneticisi:
         self.db.kayit_bitir(self.oturum.ad, self.oturum.ornek, sonuc, meta)
         self.son_oturum = dict(ad=self.oturum.ad, sonuc=sonuc, hata=v.get("hata"), kal=v.get("kal"),
                                ornek=self.oturum.ornek, etiketli=dict(self.oturum.sinif))
+        ne = "Kalibrasyon" if self.oturum.tur == "kalibrasyon" else "Veri toplama"
+        if sonuc == "tamam":
+            self.gunluk("iyi", f"{ne} tamamlandı ({self.oturum.ornek // 100} sn kayıt)")
+        elif sonuc == "iptal":
+            self.gunluk("orta", f"{ne} iptal edildi")
+        else:
+            self.gunluk("kotu", f"{ne}: kalibrasyon tutmadı — {v.get('hata') or 'sebep yok'}")
         log.info("Oturum bitti: %s (%s, %d ornek)", self.oturum.ad, sonuc, self.oturum.ornek)
         self.oturum, self.oturum_bilgi = None, None
 
@@ -259,7 +335,15 @@ class CihazYoneticisi:
             serbest = dict(ad=self.serbest.ad, ornek=self.serbest.ornek) if self.serbest else None
         return dict(bagli=self.bagli_mi(), son_gorulme=round(time.time() - self.son_gorulme) if self.son_gorulme else None,
                     mqtt=self.mqtt_bagli, durum=self.durum, ekran=self.ekran, olaylar=list(self.olaylar)[:15],
-                    oturum=ob, serbest=serbest, son_oturum=self.son_oturum, uyarilar=list(self.son_uyarilar))
+                    oturum=ob, serbest=serbest, son_oturum=self.son_oturum, uyarilar=list(self.son_uyarilar),
+                    gunluk=list(self.son_gunluk)[:25])
+
+    # ------------------------------------------------------------ cihaz günlüğü
+    def gunluk(self, seviye, metin):
+        """Bağlantı / yeniden başlama / sensör değişikliklerinin kaydı (panelde "Cihaz günlüğü")."""
+        self.db.gunluk_ekle(seviye, metin)
+        self.son_gunluk.appendleft(dict(zaman=time.strftime("%H:%M:%S"), seviye=seviye, metin=metin))
+        log.info("GUNLUK [%s] %s", seviye, metin)
 
     # ------------------------------------------------------------ uyarılar
     def uyari(self, tur, metin):
@@ -289,6 +373,10 @@ class CihazYoneticisi:
                     self.son_akis_istegi = simdi
                     self.komut(k="akis", sure=20)
                 bagli = self.bagli_mi()
+                if (not bagli and self.son_gorulme and self.baglanti != "0" and not self.haber_yok
+                        and simdi - self.son_gorulme > 15):
+                    self.haber_yok = True
+                    self.gunluk("kotu", "Cihazdan 15 sn'dir haber yok (Wi-Fi koptu ya da kart takıldı)")
                 if simdi - baslangic > 30:         # sunucu yeni açıldıysa cihaza bağlanma fırsatı ver
                     kopuk = (not bagli) and (simdi - (self.son_gorulme or baslangic) > a["cevrimdisi_uyari_sn"])
                     self._bayrak("cevrimdisi", kopuk and self.son_gorulme > 0,

@@ -369,3 +369,37 @@ canvas.grafik { width: 100%; display: block; }
   .yonerge-ikon { width: 56px; height: 56px; font-size: 22px; }
   .alarm { top: 0; }
 }
+
+/* ------------------------------------------------------------ cihaz günlüğü */
+.gunluk { max-height: 320px; overflow-y: auto; }
+.gunluk li { align-items: flex-start; }
+.gunluk .nokta { width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; flex: none; background: var(--soluk); }
+.gunluk .nokta.iyi { background: var(--yesil); }
+.gunluk .nokta.kotu { background: var(--kirmizi); }
+.gunluk .nokta.orta { background: var(--sari); }
+.gunluk .nokta.bilgi { background: var(--grafik-cizgi); }
+.gunluk li.kotu .metin { color: var(--kirmizi); font-weight: 600; }
+.gunluk .zaman { min-width: 86px; }
+
+/* ------------------------------------------------------------ kayıt görüntüleyici */
+canvas.kg-canvas { width: 100%; display: block; touch-action: none; }
+#kg-genel { cursor: grab; }
+#kg-detay { cursor: crosshair; }
+.kg-bas { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 8px; }
+.kg-bas .not { margin: 0; }
+.kg-lejant { margin-top: 8px; flex-wrap: wrap; }
+.kg-lejant i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; margin: 0 4px 0 10px; vertical-align: -2px; }
+.kg-izgara { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.kg-deneme { background: var(--kart2); border: 1px solid var(--cizgi); border-radius: 12px; padding: 10px 12px 12px; min-width: 0; }
+.kg-deneme h3 { margin: 0; font-size: 14.5px; display: flex; justify-content: space-between; gap: 8px; }
+.kg-deneme h3 .not { margin: 0; font-weight: 500; }
+.kg-deneme .grafik-kap { margin: 8px 0; }
+.cipler { display: flex; flex-wrap: wrap; gap: 5px; }
+.cip { font-size: 12px; padding: 2px 7px; border-radius: 7px; background: var(--zemin2); font-variant-numeric: tabular-nums; cursor: pointer; border: 1px solid transparent; }
+.cip.iyi { background: var(--yesil-acik); color: var(--yesil); }
+.cip.kotu { background: var(--kirmizi-acik); color: var(--kirmizi); font-weight: 700; }
+.cip.secili { border-color: currentColor; }
+tr.secili td { background: color-mix(in srgb, var(--vurgu) 10%, transparent); }
+td .btn + .btn { margin-left: 6px; }
+.kg-yakin { margin-left: auto; display: flex; gap: 4px; }
+.kg-yakin .btn { min-width: 34px; }

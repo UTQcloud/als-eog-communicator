@@ -134,6 +134,20 @@ def uygulama_olustur(cihaz, db, panel_ayar, egitici):
     def kayitlar():
         return jsonify(db.kayitlar())
 
+    @app.get("/api/kayitlar/<ad>/gorunum")
+    def kayit_gorunum(ad):
+        if "/" in ad or "\\" in ad or ".." in ad:
+            abort(400)
+        from kayit_gorunum import kayit_gorunumu
+        g = kayit_gorunumu(ad)
+        if g is None:
+            abort(404)
+        return jsonify(g)
+
+    @app.get("/api/gunluk")
+    def gunluk():
+        return jsonify(db.gunluk(min(int(request.args.get("limit", 200)), 1000)))
+
     @app.delete("/api/kayitlar/<ad>")
     def kayit_sil(ad):
         if "/" in ad or "\\" in ad or ".." in ad:
