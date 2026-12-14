@@ -138,7 +138,7 @@ const ei_impulse_t impulse_1190522_1 = {
     .project_name = "UTQcloud-project-1",
     .impulse_id = 1,
     .impulse_name = "Impulse #1",
-    .deploy_version = 2,
+    .deploy_version = 3,
 
     .nn_input_frame_size = 300,
     .raw_sample_count = 150, // note a sample is 1 value from EVERY channel

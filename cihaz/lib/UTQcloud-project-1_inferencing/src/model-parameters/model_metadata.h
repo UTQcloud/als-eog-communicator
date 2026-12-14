@@ -88,7 +88,7 @@
 #define EI_CLASSIFIER_PROJECT_ID                 1190522
 #define EI_CLASSIFIER_PROJECT_OWNER              "UTQcloud"
 #define EI_CLASSIFIER_PROJECT_NAME               "UTQcloud-project-1"
-#define EI_CLASSIFIER_PROJECT_DEPLOY_VERSION     2
+#define EI_CLASSIFIER_PROJECT_DEPLOY_VERSION     3
 #define EI_CLASSIFIER_NN_INPUT_FRAME_SIZE        300
 #define EI_CLASSIFIER_RAW_SAMPLE_COUNT           150 // note a sample is 1 value from EVERY channel
 #define EI_CLASSIFIER_RAW_SAMPLES_PER_FRAME      2 // aka total number of input axes/channels
